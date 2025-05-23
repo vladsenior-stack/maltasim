@@ -1,0 +1,4 @@
+/home/vlad/Documents/Simu/Geant4/DECAL/build/CMakeFiles/sim.dir
+/home/vlad/Documents/Simu/Geant4/DECAL/build/CMakeFiles/Tutorial.dir
+/home/vlad/Documents/Simu/Geant4/DECAL/build/CMakeFiles/edit_cache.dir
+/home/vlad/Documents/Simu/Geant4/DECAL/build/CMakeFiles/rebuild_cache.dir
