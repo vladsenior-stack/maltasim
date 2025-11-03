@@ -8,7 +8,7 @@
 
 // // for 2DEff 1400e- threshold plots:
 // specify threshold = 1400e- in threshold_loop()
-// .L in_pixel_plots.c
+// .L simpleAnalysis.c
 // threshold_loop("/Users/lucianfasselt/DECAL/Simulation/Geant4/MALTASIM/malta_simulation/Results/local_0020/", "test_1400e-.root")
 
 // -------------- todo:
@@ -66,11 +66,11 @@ void set_style() {
 
 // result stores [average cluster size, av. efficiency, error on av. eff]
 // Threshold in electrons
-void in_pixel_plots(std::string inputPath, std::string outROOTname, double result[3], double threshold = 1000) {
+void simpleAnalysis(std::string inputPath, std::string outROOTname, double result[3], double threshold = 1000) {
     // // Usage:
     // // create subdirectory and run from there (pdf plots will be created in it)
     // root
-    // .L ~/Documents/Simu/Geant4/DECAL_REPO/root_macros/in_pixel_plots.c
+    // .L ~/Documents/Simu/Geant4/DECAL_REPO/root_macros/simpleAnalysis.c
     // // specify threshold variable in threshold_loop(). Then run:
     // threshold_loop()
 
@@ -82,38 +82,7 @@ void in_pixel_plots(std::string inputPath, std::string outROOTname, double resul
     double trackunc_Y = 4.6/1000.; // tracking uncertainty in X in unit mm
 
     //std::string inputPath = "/home/vlad/Documents/Simu/Geant4/DECAL_REPO/Results/local_0044/";
-    //std::string inputPath = "/Users/lucianfasselt/DECAL/Simulation/Geant4/MALTASIM/malta_simulation/Results/local_0014/"; // reference before
-    //std::string inputPath = "/Users/lucianfasselt/DECAL/Simulation/Geant4/MALTASIM/malta_simulation/Results/local_0020/"; // vary 20-28
-
-    //TFile *file = TFile::Open("/home/vlad/Documents/Simu/Geant4/DECAL/build/output0_t0.root");
-    //TTree *tree = (TTree*)file->Get("EnDeposited");
-    // Scale it up to include all threads
-    TChain *chain = new TChain("TruthEnDeposited");
-
-    for (int t = 0; t <= 5; ++t) {
-        chain->Add(Form("%soutput0_t%d.root", inputPath.c_str() , t));
-    }
-
-    // Variables to hold values
-    double fX, fY, fZ, vertexX, vertexY, vertexZ, Energy,leadingEnergy, leadingTime;
-    int fGlobalTime, truthEventID;
-
-    // Connect branches
-    chain->SetBranchAddress("iEvent", &truthEventID);
-    chain->SetBranchAddress("fX", &fX);
-    chain->SetBranchAddress("fY", &fY);
-    chain->SetBranchAddress("fZ", &fZ);
-    chain->SetBranchAddress("vertexX", &vertexX);
-    chain->SetBranchAddress("vertexY", &vertexY);
-    chain->SetBranchAddress("vertexZ", &vertexZ);
-    chain->SetBranchAddress("Energy", &Energy);
-    //chain->SetBranchAddress("fGlobalTime", &fGlobalTime);
-    //chain->SetBranchAddress("ClSize", &clSize);
-    //chain->SetBranchAddress("LeadingEnergy", &leadingEnergy);
-    //chain->SetBranchAddress("LeadingTime", &leadingTime);
-    Long64_t nEntriesDepos = chain->GetEntries();
-
-
+    //std::string inputPath = "/Users/lucianfasselt/DECAL/Simulation/Geant4/MALTASIM/malta_simulation/Results/local_0046/"; // reference before
 
     TChain *MCTruthchain = new TChain("TruthVertex");
 
@@ -145,21 +114,19 @@ void in_pixel_plots(std::string inputPath, std::string outROOTname, double resul
             vertexMap[MCtrackEventID] = {MCtrackX, MCtrackY};
         } else {
             // Optional consistency check
-            auto [vx, vy] = vertexMap[MCtrackEventID];
-            if (vx != MCtrackX || vy != MCtrackY) {
+                auto [vx, vy] = vertexMap[MCtrackEventID];
                 std::cout << "("<< vx << ", " << vy << ")"<< std::endl;
                 std::cout << "("<< MCtrackX << ", " << MCtrackY << ")"<< std::endl;
-                std::cerr << "Warning: Inconsistent vertex for MCtrackEventID "
+                std::cerr << "Warning: Vertex already exists for MCtrackEventID "
                           << MCtrackEventID << "!\n";
-            }
         }
     }
     std::cout << "Stored " << vertexMap.size() << " unique events.\n";
 
     int nX = 2*16, nY = 2*16, nZ = 100;
     double pixelSizeX = 0.0364 , pixelSizeY = 0.0364; // in mm
-    TH3D *h3 = new TH3D(Form("h3_%.0fThr", threshold), "3D Energy Map;Track X pos [#mum];Track Y pos [#mum];Track Z pos [#mum]", 100, 0, pixelSizeX *1000, 100, 0, pixelSizeY *1000, 100, -15, 15);
-    TH2D *h2_fullChip = new TH2D(Form("h2_fullChip_%.0fThr", threshold), "h2_fullChip", 512, 50 - 18.6/2, 50 + 18.6/2, 512, 50 - 18.6/2, 50 + 18.6/2);
+    //TH3D *h3 = new TH3D(Form("h3_%.0fThr", threshold), "3D Energy Map;Track X pos [#mum];Track Y pos [#mum];Track Z pos [#mum]", 100, 0, pixelSizeX *1000, 100, 0, pixelSizeY *1000, 100, -15, 15);
+    //TH2D *h2_fullChip = new TH2D(Form("h2_fullChip_%.0fThr", threshold), "h2_fullChip", 512, 50 - 18.6/2, 50 + 18.6/2, 512, 50 - 18.6/2, 50 + 18.6/2);
     TH2D *hInPixelClSize = new TH2D(Form("InPixelClSize_%.0fThr", threshold), "InPixelClSize", nX, 0, 2*pixelSizeX *1000, nY, 0, 2*pixelSizeY *1000);
     hInPixelClSize->SetTitle(";X [#mum]; Y [#mum]; cluster size");
     TH2D *hInPixelAll = new TH2D(Form(";InPixelHit_%.0fThr", threshold), "InPixelHit", nX, 0, 2*pixelSizeX*1000, nY, 0, 2*pixelSizeY *1000);
@@ -192,32 +159,25 @@ void in_pixel_plots(std::string inputPath, std::string outROOTname, double resul
     chainPixel->SetBranchAddress("Energy", &corrEnergy); // should probably be renamed from "Energy" to "corrCharge" (same in RunAction.cc)
     chainPixel->SetBranchAddress("timeWalkHit", &timeWalkHit);
     Long64_t nRawEntries = chainPixel->GetEntries();
-    //std::map<std::pair<int, int>, double> enMap; // Avoid O(n^2) nested loops via extra map 
     std::map<std::pair<int,std::pair<int, int>>, double> enMap; // Avoid O(n^2) nested loops via extra map 
     std::map<int, std::vector<double>> timeMap;
 
     
-
-    
-    std::cout << "MC deposited entries: " << nEntriesDepos << " Raw hit entries: " << nRawEntries << std::endl;
+    std::cout << " Raw hit entries: " << nRawEntries << std::endl;
     for (Long64_t j = 0; j < nRawEntries; j++)
     {
         chainPixel->GetEntry(j);
-
-        //enMap[{rawEventID, iHit}] += corrEnergy; // Accumulate energy for each hit in the event.
         enMap[{rawEventID, {pixX, pixY}}] += corrEnergy;
         // Deprecated will require to be purged
         timeMap[rawEventID].push_back(timeWalkHit); // Store all times
-
     }
     std::map<int, int> clusterMap; // Map to hold cluster size per event
-    std::map<int, double> clusterEnergyMap; // Map to hold leading energy per event
     std::map<int, double> clusterTimeMap; // Map to hold leading time per event
-    //TODO: This makes sense for primary particles. It fails for delta rays. X, Y position should be extracted from VertexPosition and maybe deltas approached carefully
+
     int simpleCounter = 0;
     int rememberer =0;
     double timecut = 500; // ns
-    double dist_cut = 100/1000.; // in mm
+    double dist_cut = 80/1000.; // in mm
     std::map<int, std::vector<double>> inClusterTimes;
     for (const auto& entry : enMap) 
     {
@@ -254,7 +214,6 @@ void in_pixel_plots(std::string inputPath, std::string outROOTname, double resul
         if (cenergy > threshold && timing < timecut && distPass) 
         {
             clusterMap[eventID]++; // Increment cluster size for this event
-            //clusterEnergyMap[eventID] = std::max(clusterEnergyMap[eventID], cenergy); // Store the maximum correnergy for this event
             //I take the fastest hit in an event (cluster) as MALTA does.
             clusterTimeMap[eventID] = *std::min_element(inClusterTimes[eventID].begin(), inClusterTimes[eventID].end());
             //std::cout << "eventID: " << eventID << "timing: " <<  clusterTimeMap[eventID] << std::endl;
@@ -276,27 +235,28 @@ void in_pixel_plots(std::string inputPath, std::string outROOTname, double resul
     }
 
     int previousID =  0;
-    //Long64_t nEntriesDepos = chain->GetEntries();
-    for (Long64_t i = 0; i < nEntriesDepos; ++i) 
+    for (Long64_t i = 0; i < nEntriesMCTruth; ++i) 
     {
-        chain->GetEntry(i);
+        MCTruthchain->GetEntry(i);
         // Do me once per event
-        if (truthEventID == previousID) continue;
-        previousID = truthEventID;
-        //std::cout << "Event ID: " << truthEventID << "; X: " << fX << "; Y: " << fY << "; Z: " << fZ << "; Energy: " << Energy << std::endl;
+        if (MCtrackEventID == previousID) {
+            std::cout << "SameID: " << MCtrackEventID << " " << previousID << std::endl; // is this ever happening?
+            continue;
+        }
+        previousID = MCtrackEventID;
         // Fold positions into 2x2 grid but convert to um (*1000)
-        double xFolded = fmod(vertexX, 2*pixelSizeX) * 1000; 
-        double yFolded = fmod(vertexY, 2*pixelSizeY) * 1000;
-        double zFolded = (50 - vertexZ) * 1000;
+        double xFolded = fmod(MCtrackX, 2*pixelSizeX) * 1000; 
+        double yFolded = fmod(MCtrackY, 2*pixelSizeY) * 1000;
+        double zFolded = (50 - MCtrackZ) * 1000;
 
-        double xIP_track = fmod(vertexX + rng.Gaus(0., trackunc_X), 2*pixelSizeX) * 1000; 
-        double yIP_track = fmod(vertexY + rng.Gaus(0., trackunc_Y), 2*pixelSizeX) * 1000; 
+        double xIP_track = fmod(MCtrackX + rng.Gaus(0., trackunc_X), 2*pixelSizeX) * 1000; 
+        double yIP_track = fmod(MCtrackY + rng.Gaus(0., trackunc_Y), 2*pixelSizeX) * 1000; 
 
-        auto it = clusterMap.find(truthEventID);
-        //std::cout << "Event ID: " << truthEventID << "; X: " << vertexX << "; Y: " << vertexY << "En.: " << it->second << std::endl;  
+        auto it = clusterMap.find(MCtrackEventID);
+        //std::cout << "Event ID: " << MCtrackEventID << "; X: " << MCtrackX << "; Y: " << MCtrackY << "En.: " << it->second << std::endl;  
         if (it != clusterMap.end()) 
         {   
-            int NumHits = min(it->second, 8); // restrict clusters to maximum size 8
+            int NumHits = min(it->second, 8); // restrict clusters to maximum size 8 // this is not needed if distance cut dist_cut is below order 3*pixel size (100um)
             //if (it->second > 8) std::cout << i << " " << it->second << " " << NumHits << std::endl;
 
             hInPixelClSize->Fill(xFolded, yFolded, NumHits);
@@ -305,7 +265,7 @@ void in_pixel_plots(std::string inputPath, std::string outROOTname, double resul
             hInPixelClSize_trackunc->Fill(xIP_track, yIP_track, NumHits);
             hInPixelMatch_trackunc->Fill(xIP_track, yIP_track, NumHits != 0 ? 1 : 0);
         }
-        auto itTime = clusterTimeMap.find(truthEventID);
+        auto itTime = clusterTimeMap.find(MCtrackEventID);
         if (itTime != clusterTimeMap.end())
         {
             hInPixelTime->Fill(xFolded, yFolded, itTime->second);
@@ -314,11 +274,6 @@ void in_pixel_plots(std::string inputPath, std::string outROOTname, double resul
         //hInPixelClSize->Fill(xFolded, yFolded, clSize); // Quick and dirty way to fill cluster size. No threshold implementation
         hInPixelAll->Fill(xFolded, yFolded, 1);
         hInPixelAll_trackunc->Fill(xIP_track, yIP_track, 1);
-        if (Energy > 0)
-        {
-            h3->Fill(xFolded, yFolded, zFolded, Energy);
-            h2_fullChip->Fill(fX, fY, Energy);
-        }
     }
 
     result[0] = hInPixelClSize_trackunc->Integral() / hInPixelMatch_trackunc->Integral();
@@ -342,7 +297,7 @@ void in_pixel_plots(std::string inputPath, std::string outROOTname, double resul
     hInPixelMatch->Scale(100.); // in percent
     hInPixelMatch_trackunc->Scale(100.); // in percent
 
-    
+    /*
     auto h2 = h3->Project3D("xy");
     TCanvas *c1 = new TCanvas("c1", "XY Projection", 800, 600);
     h2->Draw("COLZ");
@@ -359,6 +314,7 @@ void in_pixel_plots(std::string inputPath, std::string outROOTname, double resul
     h2_fullChip->Draw("COLZ");
     //c3->SaveAs(Form("FullChip_%.0fThr.pdf", threshold));
     c3->Close();
+    */
 
     set_style();
     TCanvas *c2D = new TCanvas("c2D", "2DInPix ", 800, 800); // use same for all Inpixplots
@@ -462,12 +418,12 @@ int threshold_loop(std::string inputFile, std::string outROOT){
     TGraphErrors *gr_AvEff = new TGraphErrors(num_values);
     gr_AvEff->SetName("AverageEff");
 
-    TFile outFile(outROOT.c_str(), "RECREATE"); // create new file and fill in in_pixel_plots
+    TFile outFile(outROOT.c_str(), "RECREATE"); // create new file and fill in simpleAnalysis
     outFile.Close();
 
     // Get average cl. size and eff. for each threshold
     for (int i = 0; i < num_values; i++) {
-        in_pixel_plots(inputFile, outROOT, results[i], thresholds[i]);
+        simpleAnalysis(inputFile, outROOT, results[i], thresholds[i]);
         gr_AvClSize->SetPoint(i, thresholds[i], results[i][0]);
         gr_AvEff->SetPoint(i, thresholds[i], results[i][1]);
         gr_AvEff->SetPointError(i, 0.0, results[i][2]); // assume no unc. on threshold
@@ -504,9 +460,9 @@ int threshold_loop(std::string inputFile, std::string outROOT){
 }
 
 void RunInt_loop(){
-    for (int runNumber = 46; runNumber <= 50; ++runNumber) {
+    for (int runNumber = 46; runNumber <= 50; ++runNumber) { // 46 to 50
         std::string inputFileName = "/Users/lucianfasselt/DECAL/Simulation/Geant4/MALTASIM/malta_simulation/Results/local_00"+ std::to_string(runNumber)+"/";  
-        std::string outROOTName = "SimOutput_MaxCl8_" + std::to_string(runNumber) + ".root";
+        std::string outROOTName = "SimOutput_MaxCl8_MCTrue_distcut80_" + std::to_string(runNumber) + ".root";
         threshold_loop(inputFileName, outROOTName.c_str());
     }
 }
