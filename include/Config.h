@@ -1,19 +1,7 @@
-#ifndef CONFIG_HH
-#define CONFIG_HH
+#ifndef CONFIG_H
+#define CONFIG_H
 
 #include <string>
-#include <array>
-#include <vector>
-#include <filesystem>
-#include <sstream>
-#include <iomanip>
-#include <fstream>
-#include <algorithm>
-#include <thread>
-#include <chrono>
-#include <iostream>
-#include "G4UnitsTable.hh"
-#include "G4SystemOfUnits.hh"
 
 struct SimFlags
 {
@@ -30,6 +18,7 @@ struct SimFlags
     double CCModelSigmaY =0.;
     std::string outsideMaterial = "G4_Galactic";
     std::string beamGeometry = "";
+    double gausSmearing = 0.;
     double beamXOffset = 0.;
     double beamYOffset = 0.;
     double beamZOffset = 0.;
@@ -45,6 +34,8 @@ struct SimFlags
     double particleMomentumZ = 0.;
     bool EMPhysics = true;
     bool hadronPhysics = true;
+    bool dutTungstenAbsorberFlag = false;
+    double absorberThickness = 0.;
     bool setGEANT4Cuts = false;
     double GEANT4CutValue = 0.01;
     std::string outputPathLocal = "";
@@ -63,10 +54,14 @@ struct SimFlags
 
 void DumpConfigToFile(const std::string& filename);
 void LoadSimFlagsFromFile(const std::string& filename, SimFlags& flags);
-std::string CreateNextRunDirectory(bool flag, SimFlags* fFlags);
+std::string CreateNextRunDirectory(bool flag, const SimFlags* fFlags);
 int GetRequestCpusFromSubmitFile(const std::string& submitFilePath);
-void trowWarning (G4String origin, G4String exceptionCode, G4String description);
-void trowError (G4String origin, G4String exceptionCode, G4String description);
+void throwWarning (const std::string& origin, 
+                   const std::string& exceptionCode, 
+                   const std::string& description);
+void throwError (const std::string& origin,
+                 const std::string& exceptionCode,
+                 const std::string& description);
 
 
 #endif
