@@ -49,16 +49,22 @@ void DigitalProcessing(double inputThreshold, int runNumber, std::string saveNam
     {
         chainPixel->Add(Form("%soutput0_t%d.root", inputPath.c_str() , t));
     }
-    double corrEnergy, timeWalkHit;
+    float corrEnergy_float, timeWalkHit_float;
     int rawEventID, planeID, iHit, pixX, pixY;
     chainPixel->SetBranchAddress("iEvent", &rawEventID);
     chainPixel->SetBranchAddress("iPlane", &planeID);
     chainPixel->SetBranchAddress("iHit", &iHit);
     chainPixel->SetBranchAddress("PixX", &pixX);
     chainPixel->SetBranchAddress("PixY", &pixY);
-    chainPixel->SetBranchAddress("hitTime", &timeWalkHit); // TODO change var name
-    chainPixel->SetBranchAddress("hitEnergy", &corrEnergy); // TODO change var name
+    chainPixel->SetBranchAddress("hitTime", &timeWalkHit_float); // TODO change var name
+    chainPixel->SetBranchAddress("hitEnergy", &corrEnergy_float); // TODO change var name
     Long64_t nRawEntries = chainPixel->GetEntries();
+    // Cast to double for legacy compatibility
+
+
+
+
+    
 
     // Avoid O(n^2) nested loops via extra map 
     std::map<std::pair<int,std::pair<int, int>>, double> enMap; 
@@ -70,7 +76,7 @@ void DigitalProcessing(double inputThreshold, int runNumber, std::string saveNam
 
     // charge loss coefficient
     double chLoss = analysisFlags->chLoss;
-    corrEnergy *=chLoss;
+    corrEnergy_float *=static_cast<double>(chLoss);
 
     // Threshold smearing. Philosophy: randomly assign a fixed smearing per pixel and keep it. 
     //This should simulate the fabrication differences leading to pixel threshold changes.
@@ -100,9 +106,9 @@ void DigitalProcessing(double inputThreshold, int runNumber, std::string saveNam
     {
         static std::mt19937 gen(std::random_device{}());
         std::normal_distribution<> dist(1.0, relativeThresholdSmearingMean);
-        //double thresholdMean = inputThreshold * dist(gen);
+        double thresholdMean = inputThreshold * dist(gen);
         //std::cout << thresholdMean << std::endl;
-        double thresholdMean = vThrMeanData[i];
+        //double thresholdMean = vThrMeanData[i];
         for (int x = 0; x < pixXNum; x++)
         {
             for (int y = 0; y < pixYNum; y++)
@@ -130,6 +136,9 @@ void DigitalProcessing(double inputThreshold, int runNumber, std::string saveNam
         for (Long64_t j = 0; j < nRawEntries; j++)
         {
             chainPixel->GetEntry(j);
+            double corrEnergy = static_cast<double>(corrEnergy_float);
+            double timeWalkHit = static_cast<double>(timeWalkHit_float);
+            //std::cout <<  "Float: " << corrEnergy_float << "; Double: " << corrEnergy << std::endl;
             if (planeID != i) continue;
             enMap[{rawEventID, {pixX, pixY}}] += corrEnergy;
             timeMap[{rawEventID, {pixX, pixY}}].push_back(timeWalkHit);
@@ -152,7 +161,7 @@ void DigitalProcessing(double inputThreshold, int runNumber, std::string saveNam
             int pixX = entry.first.second.first;
             int pixY = entry.first.second.second;
 
-            auto itThr       = thresholdMap.find({pixX, pixY});
+            auto itThr = thresholdMap.find({pixX, pixY});
             if (itThr == thresholdMap.end()) continue;
 
             double threshold = itThr->second;
