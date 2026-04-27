@@ -1,9 +1,22 @@
 #include "DigitalProcessing.hh"
 
+// Raw data sorting hash
+struct PairHash 
+{
+    size_t operator()(const std::pair<int, std::pair<int,int>>& k) const {
+        size_t h = std::hash<int>{}(k.first);
+        h ^= std::hash<int>{}(k.second.first)  + 0x9e3779b9 + (h<<6) + (h>>2);
+        h ^= std::hash<int>{}(k.second.second) + 0x9e3779b9 + (h<<6) + (h>>2);
+        return h;
+    }
+};
+
 void PRIOFIFOFullDigitalProcessing(double inputThreshold, int runNumber, std::string saveName)
 {
 
     auto start = std::chrono::high_resolution_clock::now();
+    std::chrono::duration<double, std::milli> elapsed{};
+    std::chrono::time_point<std::chrono::high_resolution_clock> end, end1, end2, end3, end4, end5, end6, end7, end8;
     // Set all the analysis flags for the digital processing
     auto analysisFlags = new SimFlags{};
     const char* configPath = std::getenv("ANALYSIS_CONFIG");
@@ -32,7 +45,7 @@ void PRIOFIFOFullDigitalProcessing(double inputThreshold, int runNumber, std::st
     int groupRepetition = 32;
 
     std::string localPath = analysisFlags->localPath;
-    std::string inputPath = analysisFlags->inputPath+Form("_%04d/", runNumber);
+    std::string inputPath = analysisFlags->inputPath + Form("_%04d/", runNumber);
     std::string directoryPath = localPath + "Plots/";
     std::string runPath = Form("local_%04d/", runNumber);
 
@@ -44,43 +57,93 @@ void PRIOFIFOFullDigitalProcessing(double inputThreshold, int runNumber, std::st
     {
         chainPixel->Add(Form("%soutput0_t%d.root", inputPath.c_str() , t));
     }
+    // Disable reading of all branches exceot for the ones needed.
+    chainPixel->SetBranchStatus("*", 0);
+    for (const char* b : {"iEvent","iPlane","PixX","PixY","hitTime","hitEnergy"})
+        chainPixel->SetBranchStatus(b, 1);
+    Long64_t nRawEntries = chainPixel->GetEntries();
+
+    
     float corrEnergy_float, timeWalkHit_float;
     int rawEventID, planeID, pixX, pixY;
+    /*
     chainPixel->SetBranchAddress("iEvent", &rawEventID);
     chainPixel->SetBranchAddress("iPlane", &planeID);
     chainPixel->SetBranchAddress("PixX", &pixX);
     chainPixel->SetBranchAddress("PixY", &pixY);
     chainPixel->SetBranchAddress("hitTime", &timeWalkHit_float); // TODO change var name
     chainPixel->SetBranchAddress("hitEnergy", &corrEnergy_float); // TODO change var name
-    Long64_t nRawEntries = chainPixel->GetEntries();
+    */
+
+    TTreeReader reader(chainPixel);
+    TTreeReaderValue<int>   rvRawEventID(reader, "iEvent");
+    TTreeReaderValue<int>   rvPlaneID(reader, "iPlane");
+    TTreeReaderValue<int>   rvPixX   (reader, "PixX");
+    TTreeReaderValue<int>   rvPixY   (reader, "PixY");
+    TTreeReaderValue<float> rvTimeWalkHit_float   (reader, "hitTime");    
+    TTreeReaderValue<float> rvCorrEnergy_float (reader, "hitEnergy");
+
+    //std::cout << "GOT HERE!  " << std::endl;
     // Generate threshold map
     auto thresholdMap = generateThrMap(inputThreshold, pixXNum, pixYNum, groupRepetition, relativeThresholdSmearingCol, relativeThresholdSmearingMean, directoryPath, runPath, saveName);
 
     // Avoid O(n^2) nested loops via extra map 
-    std::map<std::pair<int,std::pair<int, int>>, double> enMap; 
-    std::map<std::pair<int,std::pair<int,int>>, std::vector<double>> timeMap;
+    //std::map<std::pair<int,std::pair<int, int>>, double> enMap; 
+    //std::map<std::pair<int,std::pair<int,int>>, std::vector<double>> timeMap;
+    
+    std::unordered_map<std::pair<int,std::pair<int,int>>, double, PairHash> enMap;
+    std::unordered_map<std::pair<int,std::pair<int,int>>, std::vector<double>, PairHash> timeMap;
+    std::unordered_map<std::pair<int,std::pair<int,int>>, double, PairHash> maxTimeMap;
+
     int eventIDHolder =0;
     int nPlanes = 1;
 
     std::vector<std::pair<__uint128_t,double>> fifo{};
+    // Initialize reader and restart outside loop to avoid spurious segmentation
+    reader.Next();
+    reader.Restart(); // rewind to entry 0 for each plane
 
     for (int i = 0; i< nPlanes; i++)
     {
+        // Restart reader for each plane
+        reader.Restart(); // rewind to entry 0 for each plane
         enMap.clear();
         timeMap.clear();
         // Sum up all hits in an event per pixel. This assumes all energy is collected instantly and 
         // timing cuts will be made only based on time walk and particle travel time.
-        for (Long64_t j = 0; j < nRawEntries; j++)
+        //for (Long64_t j = 0; j < nRawEntries; j++)
+        //{
+        //    chainPixel->GetEntry(j);
+        ////////////////////////////////////////////////////////////
+        /////////////////////////////////////////// .1. Raw IO calls
+        ////////////////////////////////////////////////////////////
+        while (reader.Next()) 
         {
-            chainPixel->GetEntry(j);
+            // Lazy convert to the previous var names
+            rawEventID = static_cast<int> (*rvRawEventID);
+            planeID = static_cast<int> (*rvPlaneID);
+            pixX = static_cast<int> (*rvPixX);
+            pixY = static_cast<int> (*rvPixY);
+            timeWalkHit_float = static_cast<float> (*rvTimeWalkHit_float);
+            corrEnergy_float = static_cast<float> (*rvCorrEnergy_float);
+
+
             double corrEnergy = static_cast<double>(corrEnergy_float);
             double timeWalkHit = static_cast<double>(timeWalkHit_float);
             //std::cout <<  "Float: " << corrEnergy_float << "; Double: " << corrEnergy << std::endl;
             if (planeID != i) continue;
             enMap[{rawEventID, {pixX, pixY}}] += corrEnergy;
             timeMap[{rawEventID, {pixX, pixY}}].push_back(timeWalkHit);
+            // Save the max timing to avoid further scanning
+            auto& maxRef = maxTimeMap[{rawEventID, {pixX, pixY}}];
+            if (timeWalkHit > maxRef) maxRef = timeWalkHit;
             eventIDHolder = rawEventID;
         }
+
+        end1 = std::chrono::high_resolution_clock::now();
+        elapsed = end1 - start;
+        std::cout << ".1. IO time: " << elapsed.count() << std::endl;
+
         // Now I have energy and time maps of events in the pixel matrix
         __uint128_t maltaPixel;
         __uint128_t maltaGroup;
@@ -92,6 +155,9 @@ void PRIOFIFOFullDigitalProcessing(double inputThreshold, int runNumber, std::st
         // Sort all words based on the timing. 
         std::vector<std::pair<std::pair<int,std::pair<int,int>>, double>> sortedTimings;
 
+        //////////////////////////////////////////////////////////
+        /////////////////////////////////////////// .2. Energy sum
+        //////////////////////////////////////////////////////////
         for (const auto& entry : enMap) 
         {
             int eventID = entry.first.first;
@@ -111,9 +177,10 @@ void PRIOFIFOFullDigitalProcessing(double inputThreshold, int runNumber, std::st
             auto it = timeMap.find({eventID, {pixX, pixY}});
             if(it == timeMap.end()) continue;
             // Row correction also of 7ns/ 512 rows + global GEANT4 timestamp
-            //if(verbose) std::cout << "Event ID: " << eventID << "; pixX: " << pixX << ";pixY: " << pixY << "; corrEnergy: " << cenergy << "; timewalk: "<< timing << std::endl;
+            //std::cout << "Event ID: " << eventID << "; pixX: " << pixX << ";pixY: " << pixY << "; corrEnergy: " << cenergy << "; timewalk: "<< timing << std::endl;
             timing += *std::max_element(it->second.begin(), it->second.end()) + pixY * 0.0125;  // 0.390625 for miniMALTA3?
 
+            //timing += maxTimeMap.find({eventID, {pixX, pixY}})->second + pixY * 0.0125;
             sortedTimings.emplace_back(entry.first,timing);
         }
         std::sort(sortedTimings.begin(), sortedTimings.end(),
@@ -139,9 +206,16 @@ void PRIOFIFOFullDigitalProcessing(double inputThreshold, int runNumber, std::st
 
         //std::cout << "slowcontrolDelay: " << slowcontrolDelay << " busMergingThreshold " <<busMergingThreshold << "SRAMFrequency " << SRAMFrequency << " sramDepth " << sramDepth << " FIFOFrequency " << FIFOFrequency << " fifoSize " << fifoSize << std::endl;
 
+        end2 = std::chrono::high_resolution_clock::now();
+        elapsed = end2 - end1;
+        std::cout << ".2. Energy sum: " << elapsed.count() << std::endl;
 
         double prevTiming{};
         int count = 0;
+
+        ///////////////////////////////////////////////////////////
+        /////////////////////////////////////////// .3. Word encode
+        ///////////////////////////////////////////////////////////
         for (const auto& entry : sortedTimings) 
         {
             int eventID = entry.first.first;
@@ -170,11 +244,18 @@ void PRIOFIFOFullDigitalProcessing(double inputThreshold, int runNumber, std::st
             }
             words.push_back(std::make_pair(word, timing));
         }
+
+        end3 = std::chrono::high_resolution_clock::now();
+        elapsed = end3 - end2;
+        std::cout << ".3. Word encode: " << elapsed.count() << std::endl;
         
         // I. Group level merging of hits.
         std::map<std::pair<int,int>, std::vector<std::pair<__uint128_t, double>>> groupWords;
         std::unordered_map<int, std::vector<std::pair<__uint128_t, double>>> firstBusWords;
 
+        ///////////////////////////////////////////////////////////
+        /////////////////////////////////////////// .4. Group merge
+        ///////////////////////////////////////////////////////////
         for (auto&[word, timing] : words)
         {
             //std::cout << std::bitset<30>(word) << std::endl;
@@ -185,6 +266,7 @@ void PRIOFIFOFullDigitalProcessing(double inputThreshold, int runNumber, std::st
             int bus = ( parity + 1) * doubleColumn;
             firstBusWords[bus].push_back({word,timing});
         }
+
         for (auto& [bus, words]: firstBusWords)
         {
             for (auto& [word, timing]: words)
@@ -224,9 +306,17 @@ void PRIOFIFOFullDigitalProcessing(double inputThreshold, int runNumber, std::st
             wordsAfterGroup.insert(wordsAfterGroup.end(), groupMerged.begin(), groupMerged.end());
             //words.swap(groupMerged);
         }
+        end4 = std::chrono::high_resolution_clock::now();
+        elapsed = end4 - end3;
+        std::cout << ".4. Group merge: " << elapsed.count() << std::endl;
 
         //wordsAfterGroup = words;
         // II. Bus level merging of hits
+
+
+        /////////////////////////////////////////////////////////
+        /////////////////////////////////////////// .5. Bus merge
+        /////////////////////////////////////////////////////////
         std::unordered_map<int, std::vector<std::pair<__uint128_t, double>>> busWords;
         for (auto&[word, timing] : wordsAfterGroup)
         {
@@ -273,14 +363,25 @@ void PRIOFIFOFullDigitalProcessing(double inputThreshold, int runNumber, std::st
         //wordsAfterBus = words;
         std::sort(wordsAfterBus.begin(), wordsAfterBus.end(), [](auto &a, auto &b){return a.second < b.second;});
         
+        end5 = std::chrono::high_resolution_clock::now();
+        elapsed = end5 - end4;
+        std::cout << ".5. Bus merge: " << elapsed.count() << std::endl;
+
         // III. SYNC Memory. ROUND ROBIN Drain
+        // TODO: Check the implementation doesnt seem right.
+
+        ////////////////////////////////////////////////////////
+        /////////////////////////////////////////// .6. SYNC MEM
+        ////////////////////////////////////////////////////////
         std::vector<int> memoryModule(512,0); 
+        std:queue<int> occupiedBuses{};
         //std::vector<double> vprevTiming{512,0.};
         double prevGlobalTiming{0};
         //std::vector<double> vtimeSRAM{512,0};
         double timeMEMSYNC{0.};
         std::vector<std::pair<__uint128_t, double>> wordsAfterSRAM{};
         //int fifo{0};
+        int missedHitCount{};
         for (auto& [word,timing]: wordsAfterBus)
         {
             // This is not generalized for any bit size
@@ -295,9 +396,10 @@ void PRIOFIFOFullDigitalProcessing(double inputThreshold, int runNumber, std::st
             prevGlobalTiming = timing;
             //std::cout << std::bitset<30>(word) << std::endl;
             int nRead = floor(timeMEMSYNC / SRAMFrequency);
-            //std::cout << nRead << std::endl;
+            if(verbose) std::cout << nRead << std::endl;
             if(nRead >= 1)
             {
+                /*
                 for(int k = 0; k < nRead; k++) 
                 {
                     //int currentBus{0};
@@ -318,19 +420,50 @@ void PRIOFIFOFullDigitalProcessing(double inputThreshold, int runNumber, std::st
                     timeMEMSYNC -= SRAMFrequency;
                     //std::cout << " " << timeMEMSYNC << std::endl;
                 }
+                */
+                for (int k = 0; k < nRead; k++) 
+                {                
+                    if (!occupiedBuses.empty())
+                    {
+                        int drainBus = occupiedBuses.front();
+                        memoryModule[drainBus]--;
+                        if(verbose) std::cout << "Bus index " << drainBus << " drained after " <<  timeMEMSYNC << " seconds";
+                        if (memoryModule[drainBus] == 0)
+                            occupiedBuses.pop();  // only remove when fully empty
+                    }
+                    timeMEMSYNC -= SRAMFrequency;
+
+                    if(verbose) std::cout << ". Time remaining: " << timeMEMSYNC << " SRAMF: " << SRAMFrequency << std::endl;
+                }
             }
-
             //std::cout <<bus << std::endl;
-
             if (memoryModule[bus] < sramDepth)
             {
+                if (memoryModule[bus] == 0)
+                    occupiedBuses.push(bus);  // track it only when it goes 0 -> 1
                 wordsAfterSRAM.push_back({word, timing});
                 memoryModule[bus]++;
+                if(verbose) std::cout << "Bus index " << bus << " populated. Population: " << memoryModule[bus] << std::endl; 
+            }
+            else
+            {
+                missedHitCount++;
+                if(verbose) std::cout << "Missed hit!" << std::endl;
             }
         }
-        
+        std::cout << "Missed Hit Count: " << missedHitCount << std::endl;
         std::sort(wordsAfterSRAM.begin(), wordsAfterSRAM.end(), [](auto &a, auto &b){return a.second < b.second;});
+
+
+        end6 = std::chrono::high_resolution_clock::now();
+        elapsed = end6 - end5;
+        std::cout << ".6. MEM SYNC: " << elapsed.count() << std::endl;
+
         // IV. FIFO.
+
+        /////////////////////////////////////////////////////////
+        /////////////////////////////////////////// .7. PRIO FIFO
+        /////////////////////////////////////////////////////////
         double prevFIFOTiming{};
         double timeFIFO{};
         int fifoFill{};
@@ -364,7 +497,13 @@ void PRIOFIFOFullDigitalProcessing(double inputThreshold, int runNumber, std::st
         }
 
 
+        end7 = std::chrono::high_resolution_clock::now();
+        elapsed = end7 - end6;
+        std::cout << ".7. PRIO FIFO: " << elapsed.count() << std::endl;
 
+        /////////////////////////////////////////////////////////
+        /////////////////////////////////////////// .8. Save Data
+        /////////////////////////////////////////////////////////
         mkdir((inputPath + saveName).c_str(), 0777);
         TFile *outfile = new TFile((inputPath + saveName + "/Plane" + std::to_string(i) + "ReconstructedHitsThr" + std::to_string(int(inputThreshold)) + ".root").c_str(), "RECREATE");
 
@@ -396,7 +535,11 @@ void PRIOFIFOFullDigitalProcessing(double inputThreshold, int runNumber, std::st
         std::cout << "Finishing up analyzing Plane" << i << std::endl;
     }
 
-    auto end = std::chrono::high_resolution_clock::now();
-    std::chrono::duration<double, std::milli> elapsed = end - start;
+    end8 = std::chrono::high_resolution_clock::now();
+    elapsed = end8 - end7;
+    std::cout << ".8. Save Data: " << elapsed.count() << std::endl;
+
+    end = std::chrono::high_resolution_clock::now();
+    elapsed = end - start;
     std::cout << "############################# FIFO Processing stopped after " << elapsed.count() << "ms" << std::endl;
 }
