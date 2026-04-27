@@ -10,8 +10,15 @@ void EffvsThr_Digital()
 
     gStyle->SetCanvasPreferGL(kTRUE);
     gROOT->SetStyle("ATLAS");
+    //174 //112  // 70 // 181
+    //std::vector<int> runNumbers= {171,172,173,174,175}; // Pix Barrel
+    //std::vector<int> runNumbers = {187,188,189,190}; // Strip Barrel
+    //std::vector<int> runNumbers = {180,181,182,183}; // Pix EndCap
+    //std::vector<int> runNumbers = {191,192}; // Strip Endcap
+    //std::vector<int> runNumbers = {186}; // Revised Pix Barrel
 
-    std::vector<int> runNumbers= {70}; //112
+    std::vector<int> runNumbers = {187};
+
     //std::vector<std::string> runFiles = { "wordSpacingScan0ns", "wordSpacingScan0.5ns", "wordSpacingScan1ns","wordSpacingScan1.6ns"};
     //std::vector<std::string> labels = {"No Merging", "0.5 ns merging", "1.0 ns merging", "1.6 ns merging"};
     //std::vector<int> vcolor = {kBlack, kAzure -3, kTeal +2, kOrange +7};
@@ -20,7 +27,7 @@ void EffvsThr_Digital()
     //std::vector<std::string> runFiles = { "RO8ns", "RO10ns", "RO20ns", "RO100ns"};//, "RO300ns", "RO500ns", "RO1000ns"};
     //std::vector<std::string> labels = { "Veto8ns", "Veto10ns", "Veto20ns", "Veto100ns"};//, "RO300ns", "RO500ns", "RO1000ns"};
 
-    //std::vector<std::string> runFiles = {"wordSpacingScan0ns", "RO2x8", "RO2x16", "RO2x32", "RO8x8"};
+    //std::vector<std::string> runFiles = {"wordSpacingScan0ns", "RO2x8", "RO2x16", "RO2x32", "RO8x8_Full"};
     //std::vector<std::string> labels = { "No Merging", "2 #times 8   pixel group", "2 #times 16 pixel group", "2 #times 32 pixel group", "8 #times 8   pixel group"};//, "RO300ns", "RO500ns", "RO1000ns"};
     //std::vector<int> vcolor = {kBlack, kRed, kBlue, kMagenta +2, kOrange -3};
     //std::vector<int> vmarkerStyle = {20, 21, 22, 23, 47};
@@ -31,8 +38,8 @@ void EffvsThr_Digital()
     //std::vector<std::string> runFiles = {"wordSpacingScan0ns", "RO2x32", "RO4x16", "RO32x2", "RO8x8"};
     //std::vector<std::string> labels = { "No Merging", "2 #times 32 pixel group", "4 #times 16   pixel group","32 #times 2 pixel group", "8 #times 8   pixel group"};
     
-    std::vector<std::string> runFiles = {"RO2x32", "RO4x16", "RO8x8", "RO16x4", "RO32x2"};
-    std::vector<std::string> labels = {"2#times32", "4#times16", "8#times8", "16#times4", "32#times2"};
+    //std::vector<std::string> runFiles = {"RO2x32", "RO4x16", "RO8x8", "RO16x4", "RO32x2"};
+    //std::vector<std::string> labels = {"2#times32", "4#times16", "8#times8", "16#times4", "32#times2"};
 
 
     //std::vector<std::string> runFiles = {"MERGETrack", "FIFOTrack"};
@@ -40,6 +47,40 @@ void EffvsThr_Digital()
 
     //std::vector<std::string> runFiles = {"Veto10ns", "Veto8ns", "Veto7ns", "Veto6ns"};
     //std::vector<std::string> labels = {"100MHz beam rate", "125MHz beam rate", "142MHz beam rate", "166MHz beam rate"};
+
+    /////////// Systematic MALTA3 study Run 174
+
+    //std::vector<std::string> runFiles = {"Nominal", "SlowDelay2ns"};
+    //std::vector<std::string> labels = {"Slow Delay = 0.5ns", "Slow Delay = 2ns"};
+
+    //std::vector<std::string> runFiles = {"busThr0.052", "Nominal", "busThr0.210"};
+    //std::vector<std::string> labels = {"Bus Thr = 0.052 ns", "Bus Thr = 0.105 ns", "Bus Thr = 0.210 ns"};
+
+    //std::vector<std::string> runFiles = {"SRAMf6.25", "SRAMf3", "Nominal", "SRAMf0.75"};
+    //std::vector<std::string> labels = {"SRAM freq. = 160 MHz", "SRAM freq. = 333 MHz", "SRAM freq. 666 MHz", "SRAM freq. 1.33 GHz"};
+
+    //std::vector<std::string> runFiles = {"Nominal_ItkLayer4", "SRAMd1"};
+    //std::vector<std::string> labels = {"ITK Layer 4 Nominal", "SRAM depth = 1"};
+
+    //std::vector<std::string> runFiles = {"Nominal"};
+    //std::vector<std::string> labels = {"ITK Pix Barrel Layer 0", "ITK Pix Barrel Layer 1", "ITK Pix Barrel Layer 2", "ITK Pix Barrel Layer 3", "ITK Pix Barrel Layer 4"};
+    //std::vector<std::string> labels = {"ITK Pix EndCap Ring 0", "ITK Pix EndCap Ring 1", "ITK Pix EndCap Ring 2", "ITK Pix EndCap Ring 3"};
+    //std::vector<std::string> labels = {"ITK Strip Barrel Layer 0", "ITK Strip Barrel Layer 1", "ITK Strip Barrel Layer 2", "ITK Strip Barrel Layer 3"};
+    //std::vector<std::string> labels = {"ITK Strip EndCap Disk 0", "ITK Strip EndCap Disk 1"};
+    //std::vector<std::string> runFiles = {"Nominal", "SRAMd2", "SRAMd1"};
+    //std::vector<std::string> labels = {"SRAM Depth 4", "SRAM Depth 2", "SRAM Depth 1"};
+    //std::vector<std::string> runFiles = {"Nominal", "FIFOs64", "FIFOs16", "FIFOs8", "FIFOs2"};
+    //std::vector<std::string> labels = {"FIFO Size 128", "FIFO Size 64", "FIFO Size 16", "FIFO Size 8", "FIFO Size 2"};
+    std::vector<std::string> runFiles = {"Nominal", "FIFOf12.5", "FIFOf25", "FIFOf50"};
+    std::vector<std::string> labels = {"FIFO frequency 160 MHz", "FIFO frequency 80 MHz", "FIFO frequency 40 MHz", "FIFO frequency 20 MHz"};
+
+    //std::vector<std::string> runFiles = {"Nominal", "FIFOf3.125", "FIFO1.5"};
+
+    //std::vector<std::string> labels = {"Layer4 FIFO freq. = 6.5", "Layer4 FIFO freq. = 3.125", "Layer4 FIFO freq. = 1.5"};
+
+    //std::vector<std::string> runFiles = {"NEWRO2x8", "NEWRO8x2"};
+    //std::vector<std::string> labels = {"RO2x8","RO8x2"};
+
 
     std::vector<int> vcolor = {kBlack, kMagenta +2, kRed, kAzure -3, kGreen +3};
     std::vector<int> vmarkerStyle = {20, 23, 21, 23, 21};
@@ -85,7 +126,7 @@ void EffvsThr_Digital()
             TTree* sortedSummary = simValues.tree;
             int numValidEntries = simValues.num;
             std::cout << numValidEntries << std::endl;
-
+            /*
             // Get the error rate directly from the histogramed data
             std::string path = Form("Plots/local_%04d/%s/histos.root", runNumber, tag.c_str());
             std::cout << "Opening: " << path << std::endl;
@@ -100,16 +141,18 @@ void EffvsThr_Digital()
             std::cout << "veta: " << vEff[5] << std::endl;
             //std::cout << "Error Entries: " << numErrEntries << " ; All entries: " <<numAllEntries << std::endl;
             //std::cout << "Error rate: " << errRate << std::endl;
+            
             if (tag == "RO8x8") 
             {
                 normErrRate = errRate;
                 normEta = vEff[5];
             }
-
+            std::cout << "LOOK HERE: " << vEff.size() << std::endl;
+            */
             // Graphs
             TGraphErrors *gThrVSEff = new TGraphErrors(numValidEntries, vThr.data(), vEff.data(), vThrNoErr.data(), vEffErr.data());
             
-            gThrVSEff->SetTitle(";Threshold [e#lower[-2.2]{#scale[0.6]{- }}];Tracking efficiency [%]");
+            gThrVSEff->SetTitle(";Threshold [e#lower[-2.2]{#scale[0.6]{- }}];Efficiency [%]");
             gThrVSEff->SetMarkerStyle(vmarkerStyle[colorIndex -1]);
             gThrVSEff->SetMarkerSize(2.);
             gThrVSEff->SetLineWidth(5);
@@ -127,8 +170,8 @@ void EffvsThr_Digital()
             if (colorIndex == 1) 
             {
                 gThrVSEff->Draw("AP"); // first one draws axes
-                gThrVSEff->SetMinimum(98.5);  // or some min
-                gThrVSEff->SetMaximum(100.1);  // or some max
+                gThrVSEff->SetMinimum(99.);  // or some min
+                gThrVSEff->SetMaximum(100.);  // or some max
                 //gThrVSEff->SetMinimum(80);  // or some min
                 //gThrVSEff->SetMaximum(100.1);  // or some max
             }
@@ -197,7 +240,7 @@ void EffvsThr_Digital()
     TLatex *t = new TLatex();
     t->SetTextSize(0.049);
     t->SetNDC();
-    t->DrawLatex(0.25, 0.92, "#bf{MALTA2 Simulation}, 30#mum EPI");
+    t->DrawLatex(0.25, 0.92, "#bf{MALTA3 Nominal Simulation}, 30#mum EPI");
     c1->SaveAs("PublicPlots/EffThr_GroupParityV2.pdf");
     c1->SaveAs("PublicPlots/EffThr_GroupParityV2.C");
 
