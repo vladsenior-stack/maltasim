@@ -41,7 +41,9 @@ void PRIOFIFOHWCProcessing(double inputThreshold, int runNumber, std::string sav
     double relativeThresholdSmearingMean = analysisFlags->meanSmearing;
     double relativeThresholdSmearingCol = analysisFlags->colSmearing;
     int fifoMultiplicity = analysisFlags->fifoMultiplicity;
-    int sectorSize = 7; // TODO: Import via flag
+    int sectorSize = analysisFlags->sectorSize;
+    int wordSize = analysisFlags->wordSize;
+    std::string prioAlgo = analysisFlags->prioAlgo;
     int pixXNum = 512;
     int pixYNum = 512;
     int groupRepetition = 32;
@@ -119,6 +121,8 @@ void PRIOFIFOHWCProcessing(double inputThreshold, int runNumber, std::string sav
         ////////////////////////////////////////////////////////////
         /////////////////////////////////////////// .1. Raw IO calls
         ////////////////////////////////////////////////////////////
+
+        //std::cout << "nRawEntries: " << nRawEntries << std::endl;
         while (reader.Next()) 
         {
             // Lazy convert to the previous var names
@@ -327,7 +331,8 @@ void PRIOFIFOHWCProcessing(double inputThreshold, int runNumber, std::string sav
             int doubleColumn = word& 0xFF;
             int parity = (word & ((__uint128_t)1 << 8)) != 0;
             //std::cout <<"DC: " << doubleColumn << "Parity: " << parity << std::endl;
-            int bus = ( parity + 1) * doubleColumn;
+            //int bus = ( parity + 1) * doubleColumn;
+            int bus = 2 * doubleColumn + parity;
             busWords[bus].push_back({word,timing});
         }
         std::vector<std::pair<__uint128_t, double>> wordsAfterBus{};
@@ -377,7 +382,7 @@ void PRIOFIFOHWCProcessing(double inputThreshold, int runNumber, std::string sav
         ////////////////////////////////////////////////////////
         std::vector<int> memoryModule(512,0); 
         std::vector<std::vector<std::pair<__uint128_t, double>>> memoryWordStore(512); 
-        std:queue<int> occupiedBuses{};
+        std::queue<int> occupiedSectors{};
         //std::vector<double> vprevTiming{512,0.};
         double prevGlobalTiming{0};
         //std::vector<double> vtimeSRAM{512,0};
@@ -387,13 +392,18 @@ void PRIOFIFOHWCProcessing(double inputThreshold, int runNumber, std::string sav
         // nSectors needs to handle non even division of the matrix into sectors.
         int missedHitCount{};
         int nSectors = (512 + (2 * sectorSize) - 1) / (2 * sectorSize);
+
+        std::vector<int> sectorOccupancy(nSectors);  // WARNING hardcoded for now 
         for (auto& [word,timing]: wordsAfterBus)
         {
             // This is not generalized for any bit size
+            //std::cout << "Word: " << std::bitset<30>(word) << std::endl;
             int doubleColumn = word& 0xFF;
             int parity = (word & ((__uint128_t)1 << 8)) != 0;
             //std::cout <<"DC: " << doubleColumn << "Parity: " << parity << std::endl;
-            int bus = ( parity + 1) * doubleColumn;
+            //int bus = ( parity + 1) * doubleColumn;
+            int bus = 2 * doubleColumn + parity;
+            // Validated
             //std::cout << "bus: " << bus <<std::endl;
             double prevTiming = prevGlobalTiming;
             double timeDiff = timing - prevTiming;
@@ -401,75 +411,145 @@ void PRIOFIFOHWCProcessing(double inputThreshold, int runNumber, std::string sav
             prevGlobalTiming = timing;
             //std::cout << std::bitset<30>(word) << std::endl;
             int nRead = floor(timeMEMSYNC / SRAMFrequency);
+
+            //std::cout << "prev: " << prevTiming << "; timing: " << timing << "; timeDiff: " << timeDiff << "; timeMEMSYNC: " << timeMEMSYNC << "; SRAMF: " << SRAMFrequency << "; nRead: " << nRead << std::endl; 
             //std::cout << "nRead: " << nRead << std::endl;
             if(verbose) std::cout << nRead << std::endl;
             if(nRead >= 1)
             {
-                
+                // TODO: Implement SMART RO ALGO Switching
                 for (int k = 0; k < nRead; k++) 
                 {                
-                    if (!occupiedBuses.empty())
+                    int sector{};
+                    if (!occupiedSectors.empty())
                     {
-                        uint64_t HWCWord{};
+                        __uint128_t HWCWord{};
+                        bool hasData = true;
+
+                        if (prioAlgo == "RoundRobin") sector = occupiedSectors.front();
+                        occupiedSectors.pop();
                         //int firstBus = firstFilledSectorBus(memoryModule); 
                         // Determine the first sector of buses to read based on the sector with the most non empty memory entries
 
+                        
                         std::vector<int> filledBuses (nSectors, 0);
-
-                        for (int i = 0; i< 512; i++)
+                        if (prioAlgo != "RoundRobin")
                         {
-                            int sector = static_cast<int>(i / (2*sectorSize));
-                            // IMPORTANT: Here this implementation achieves prio readout of most filled sectors but not most filled buses. 
-                            // Could be unphysical and maybe also suboptimal for high load bus occupancy
-                            if (memoryModule[i] > 0) filledBuses[sector] ++;
-                            //if (memoryModule[i] > 0) filledBuses[sector] += memoryModule[i];
-                            //if (memoryModule[i] > 0) std::cout << "i: " << i << "; sector: " << sector << "; memMod: " << memoryModule[i] << "; sector Fill: " << filledBuses[sector] << std::endl;
+                            for (int i = 0; i< 512; i++)
+                            {
+                                int currentSector = static_cast<int>(i / (2*sectorSize));
+                                // IMPORTANT: Here this implementation achieves prio readout of most filled sectors but not most filled buses. 
+                                // Could be unphysical and maybe also suboptimal for high load bus occupancy
+                                if (prioAlgo == "MostFilled") if (memoryModule[i] > 0) filledBuses[currentSector] ++;
+                                if (prioAlgo == "MostFull") if (memoryModule[i] > 0) filledBuses[currentSector] += memoryModule[i];
+                                //if (memoryModule[i] > 0) std::cout << "i: " << i << "; sector: " << sector << "; memMod: " << memoryModule[i] << "; sector Fill: " << filledBuses[sector] << std::endl;
+                            }
+                            //std::cout << "NREAD: " << nRead << std::endl;
+                            //std::cout << std::endl;
+                            // I found the sector to read out at this read cycle
+                            auto it = std::max_element(filledBuses.begin(), filledBuses.end());
+                            sector = std::distance(filledBuses.begin(), it);
                         }
-                        //std::cout << "NREAD: " << nRead << std::endl;
-                        //std::cout << std::endl;
-                        // I found the sector to read out at this read cycle
-                        auto it = std::max_element(filledBuses.begin(), filledBuses.end());
-                        int maxSector = std::distance(filledBuses.begin(), it);
-
                         
                         // If there are no more words to read out in this read cycle STOP
-                        bool hasData = (*it > 0);
-                        int firstBus = maxSector * 2*sectorSize;
+                        //bool hasData = (*it > 0);
+                        //int firstBus = maxSector * 2*sectorSize;
+
+                        
+                        
                         // Improvise a timing value to remain consistent with the structure of the code.
                         // This info should be normally ditched in this RO scheme
                         if (hasData)
                         {
-                            //std::cout << "maxSector: " << maxSector << "; it: " << *it << "; Filling: " << filledBuses[maxSector] << std::endl;
+                            //if(maxSector == 9 && filledBuses[maxSector] == 56)
+                            //{
+                                //std::cout << "!!!!!!!!!!!!!!!!!!!!!" << std::endl;
+                                //std::cout << "maxSector: " << maxSector << "; it: " << *it << "; Filling: " << filledBuses[maxSector] << std::endl;
+                            //}
                             double improvTiming{};
                             // Read all busses in the sector
                             //for (i = 0; i< 2*sectorSize; i++)
                             // This for loop implementation addresses the edge case when the nPix % sectorSize!=0
-                            int start = maxSector * 2 * sectorSize;
+                            int start = sector * 2 * sectorSize;
                             int end   = std::min(start + 2 * sectorSize, 512);
+                            //std::cout << "Sector Occ: " << sectorOccupancy[sector] << std::endl;
+                            int numValids{};
+                            std::vector<uint32_t> vreducedWords{};
                             for (int i = start; i < end; i++)
                             {
+                                //std::cout << "i: " << i << "; B memoryModule[i]: " << memoryModule[i] << "; B memoryWordStore[i]: " << memoryWordStore[i].size();
                                 // Drain each bus
-                                if (memoryModule[i] > 0) memoryModule[i] --;
                                 // append the drained words to a single word for the next processing step
-                                if (!memoryWordStore[i].empty()) 
+                                if (memoryModule[i] > 0 && !memoryWordStore[i].empty()) 
                                 {
-                                    uint8_t fourBit  = memoryWordStore[i].front().first & 0xF;
-                                    HWCWord = (HWCWord << 4) | fourBit;
+                                    //std::cout << "HWCWord: " << std::bitset<4>(memoryWordStore[i].front().first)  << "; Try: " << std::bitset<10>(memoryWordStore[i].front().first ) << "; Cur: " << std::bitset<4>(memoryWordStore[i].front().first & 0xF) << std::endl;
+                                    uint32_t fourBit  = memoryWordStore[i].front().first & 0xF;
+                                    //HWCWord = (HWCWord << 4) | fourBit;
                                     //improvTiming = memoryWordStore[i].front().second;
+                                    vreducedWords.push_back(fourBit);
                                     improvTiming = std::max(improvTiming, memoryWordStore[i].front().second);
                                     // Erase entry after appending it to the Word
+
+                                    //std::cout << "front: " << std::bitset<4>(memoryWordStore[i].front().first) << "; begin: " << std::bitset<4>((*memoryWordStore[i].begin()).first)<< std::endl;
+
                                     memoryWordStore[i].erase(memoryWordStore[i].begin());
+                                    memoryModule[i] --;
+                                    sectorOccupancy[sector]--;
+                                    numValids++;
                                 }
                                 // If one bus is empty we append an empty bit word
-                                else HWCWord = (HWCWord << 4);
+                                //else HWCWord = (HWCWord << 4); // This added realism has no impact but can induce errors
+                                else vreducedWords.push_back(0);
+                                
+                                //std::cout << "; A memoryModule[i]: " << memoryModule[i] << "; A memoryWordStore[i]: " << memoryWordStore[i].size() << std::endl;
+                            }
+                            //std::cout << std::bitset<88>(HWCWord) << std::endl;
+                            //std::cout << " A Sector Occ: " << sectorOccupancy[sector] << std::endl;
+                            // Validated
+                            // Reinsert sector in queue if non empty
+                            if (sectorOccupancy[sector] > 0)
+                            {
+                                occupiedSectors.push(sector);
+                            }
+
+                            //std::cout << "---------------------------------------" << std::endl;
+                            auto vcompressedWords = CompressWords(vreducedWords, wordSize);
+                            for (const auto& compWord : vcompressedWords)
+                            {
+                                // Add all the words from the vector into a single word to mimic the actual HW. the mask is to ensure the word size
+                                // limit is respected
+                                HWCWord = (HWCWord << wordSize) | (compWord & ((1u << wordSize) - 1));
 
                             }
+                            /*
+                            std::cout << "Reduced Words:";
+                            
+                            for (const auto& el: vreducedWords)
+                            {
+                                std::cout << std::bitset<5>(el) << " ; ";
+                            }
+                            std::cout << std::endl;
+                            for (const auto& el: vcompressedWords)
+                            {
+                                std::cout << std::bitset<5>(el) << " ; ";
+                            }
+                            std::cout << std::endl;                            
+                            std::cout << "---------------------------------------" << std::endl;
+                            */
+                            //std::cout <<"HWCWord: " << std::bitset<64>(HWCWord) << std::endl;
                             // Lastly append sector address
-                            uint8_t sixBit = maxSector & 0x3F;
-                            HWCWord = (HWCWord << 6) | sixBit;
-                            //std::cout << std::bitset<64>(HWCWord) << std::endl;
-                            // Now I have the multiplexed word with an arbitrary timing for the next step
-                            wordsAfterSRAM.push_back({HWCWord, improvTiming});
+                            uint8_t sixBit = sector & 0x3F;
+                            __uint128_t fullHWCWord = (HWCWord << 6) | sixBit;
+                            //if (numValids == 22)std::cout << std::bitset<64> (fullHWCWord) << std::endl;
+                            //std::cout << s << std::endl;
+                            // Now I have the multiplexed word with an arbitrary timing for the next step. I only push non zero words that escape the previous checks
+                            //std::cout << std::bitset<100>(HWCWord) << std::endl;
+                            //std::cout << "sector: " << sector << std::endl;
+                            if (HWCWord != 0) 
+                            {
+                                //std::cout << "PUSHED!" << std::endl;
+                                wordsAfterSRAM.push_back({fullHWCWord, improvTiming});
+                            }
                         }
                     }
                     // Sync back the time flow
@@ -481,14 +561,16 @@ void PRIOFIFOHWCProcessing(double inputThreshold, int runNumber, std::string sav
             //std::cout <<bus << std::endl;
             if (memoryModule[bus] < sramDepth)
             {
-                if (memoryModule[bus] == 0)
-                    occupiedBuses.push(bus);  // track it only when it goes 0 -> 1
+                int sector = bus / (2 * sectorSize);
+                if (sectorOccupancy[sector] == 0)
+                    occupiedSectors.push(sector);  // track it only when it goes 0 -> 1 This probably doesnt work here where we multiplex busses
                 //wordsAfterSRAM.push_back({word, timing});
                 int pixAddr = (word >> 14) & 0xFFFF;
                 int HWCWord = __builtin_popcount(pixAddr);
-                //std::cout << "word: " << std::bitset<30>(word) << "; pixAddr: " << std::bitset<16>(pixAddr) << "; Count: " << HWCWord << std::endl;
+                //std::cout << "word: " << std::bitset<30>(word) << "; pixAddr: " << std::bitset<16>(pixAddr) << "; Count: " << std::bitset<4>(HWCWord) << std::endl;
                 memoryWordStore[bus].push_back({HWCWord, timing});
                 memoryModule[bus]++;
+                sectorOccupancy[sector]++;
                 //std::cout << "Bus: " << bus << "; memModule[bus]: " << memoryModule[bus] << std::endl;
                 if(verbose) std::cout << "Bus index " << bus << " populated. Population: " << memoryModule[bus] << std::endl; 
             }
@@ -564,19 +646,59 @@ void PRIOFIFOHWCProcessing(double inputThreshold, int runNumber, std::string sav
         recontructedTree->Branch("PixY", &reconstructedPixY, "PixY/I");
         recontructedTree->Branch("timing", &reconstructedTiming, "timing/D");
         recontructedTree->Branch("NHits", &nHits, "NHits/I");
+
+        // Create a TTree
+        TTree *posTree = new TTree("PositionHits", "Position Hits");
+        int stripSave;
+        double timingSave;
+        // Create branches
+        posTree->Branch("strip", &stripSave, "strip/I");
+        posTree->Branch("timing", &timingSave, "timing/D");
         for (const auto &word: wordsAfterFIFO)
         {
             //std::vector< std::pair<std::pair<int,int>, int> > pixelPositions = decodedDigitalWord(word.first, groupSize, groupSizeX, groupSizeY, groupLeng, parityLeng, dColLeng);
-            
+            nHits = 0;
             reconstructedTiming = word.second;
-            reconstructedPixX =  word.first & 0x3F;
+            // Sector position
+            reconstructedPixX =  (word.first & 0x3F) * sectorSize;
             reconstructedPixY = -1; // Only strip X info
-            nHits = __builtin_popcount(word.first >> 6);
+            // Such a silly mistake. Its not the popcount its actually each 4b encode a number 
+            // TODO: Also attempt to extract X pos of each subgroup (This will be word size dependent)
+            // TODO: Double check that these are the rights bits to extract for the sector ID.
+            __uint128_t x = word.first >> 6; 
+            int wrongnHits = __builtin_popcountll(x);
+            //std::cout << "Word: " << std::bitset<88>(x) << std::endl;
+            /*
+            while (x) 
+            {
+                //std::cout <<"x: " << std::bitset<60>(x) << std::endl;
+                nHits += (x & 0xF);  // extract lowest 4 bits
+                //std::cout << "nHits: " << nHits << std::endl;
+                x >>= 4;             // move to next nibble
+            }
+            */
+            uint32_t mask = (1u << wordSize) - 1;
+            int count = 0;
+            while (x) 
+            {
+                //std::cout <<"x: " << std::bitset<60>(x) << std::endl;
+                nHits += (x & mask);
+                x >>= wordSize;
+
+                stripSave = reconstructedPixX + count;
+                timingSave = reconstructedTiming;
+                count++;
+                posTree->Fill();
+            }
+            //std::cout << "nHits: " << nHits << std::endl;
+            //std::cout << "wrongnHits: " << wrongnHits << std::endl;
+
             recontructedTree->Fill();
             
         
         }
         recontructedTree->Write();
+        posTree->Write();
         outfile->Close();
         std::cout << "Finishing up analyzing Plane" << i << std::endl;
     }
