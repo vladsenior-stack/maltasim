@@ -35,6 +35,8 @@ struct SimFlags
     std::string particleType = "";
     std::string particleEnergy = "";
     std::string energyDistribution = "";
+    std::string bkgparticleType = "";
+    std::string bkgparticleEnergy = "";
     float particleMomentumX = 0.;
     float particleMomentumY = 0.;
     float particleMomentumZ = 0.;

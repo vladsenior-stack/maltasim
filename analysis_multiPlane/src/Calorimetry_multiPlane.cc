@@ -17,6 +17,7 @@ void Calorimetry_multiPlane(float threshold, int runNumber, std::string saveName
     std::string inputPath = config.inputPath+Form("_%04d/", runNumber);
     auto calorimetryHits = GetCalorimetryHits(config, runNumber, saveName, threshold);
     std::cout << "GetCalorimetryHits done!" << std::endl;
+    // TODO: Currently this takes the strip X and Y which is ok for HWC but not ok for normal MALTA
     auto positionHits = GetPositionHits(config, runNumber, saveName, threshold);
     std::cout << "GetPositionHits done!" << std::endl;
     auto processedHits = ProcessCalorimetry(calorimetryHits, positionHits, config);
@@ -25,7 +26,7 @@ void Calorimetry_multiPlane(float threshold, int runNumber, std::string saveName
     std::cout << "FillClusterTree done!" << std::endl;
     auto rawCaloPerMap = GetCalorimetryAnalyzedHits(runNumber, saveName, threshold);
     std::cout << "GetCalorimetryAnalyzedHits done!" << std::endl;
-    auto fitCaloInfo = GetCalorimetryMultiLayerFitInformation(rawCaloPerMap);
+    auto fitCaloInfo = GetCalorimetryMultiLayerFitInformation(config, rawCaloPerMap);
     std::cout << "GetCalorimetryMultiLayerFitInformation done!" << std::endl;
     SaveCalorimetryHistograms(rawCaloPerMap, fitCaloInfo, runNumber, saveName, threshold);
     std::cout << "SaveCalorimetryHistograms done!" << std::endl;

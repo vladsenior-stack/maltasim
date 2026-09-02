@@ -12,6 +12,8 @@
 #include <TF1.h>
 #include "TFitResult.h"
 #include <TChain.h>
+#include <TCanvas.h>
+#include "TSystem.h"
 
 void SetClusterCalorimetry(PlaneState& state)
 {
@@ -197,7 +199,8 @@ RawCalorimetryPerMap GetCalorimetryAnalyzedHits( int runNumber, std::string save
 
     std::unordered_map<int, std::vector<int>> secondariesPerPlane;
     std::unordered_map<int, int> secondariesPerEvent;
-    std::unordered_map<int, std::vector<int>> secondariesVecPerEvent;
+    //std::unordered_map<int, std::vector<int>> secondariesVecPerEvent;
+    std::map<int, std::map<int, int>> secondariesVecPerEvent;
     std::unordered_map<int, std::vector<int>> clustersPerPlane;
     std::unordered_map<int, std::vector<int>> xPosPerPlane;
     std::unordered_map<int, std::vector<int>> yPosPerPlane;
@@ -212,16 +215,19 @@ RawCalorimetryPerMap GetCalorimetryAnalyzedHits( int runNumber, std::string save
     for (Long64_t i = 0; i < nSummaryEntries; i++)
     {
         summaryTree->GetEntry(i);
+
+        //std::cout << "eventID : " << eventID << " ; planeID: " << planeID << std::endl;
         secondariesPerEvent[eventID] += numSecondaries;
-        secondariesVecPerEvent[eventID].push_back(numSecondaries);
-        secondariesPerPlane[planeID].push_back(numSecondaries);
-        clustersPerPlane[planeID].push_back(numClusters);
-        xPosPerPlane[planeID].push_back(meanX);
-        yPosPerPlane[planeID].push_back(meanY);
+        //secondariesVecPerEvent[eventID].push_back(numSecondaries);
+        secondariesVecPerEvent[eventID][static_cast<int>(planeID/10000)] += numSecondaries;
+        secondariesPerPlane[static_cast<int>(planeID/10000)].push_back(numSecondaries);
+        clustersPerPlane[static_cast<int>(planeID/10000)].push_back(numClusters);
+        xPosPerPlane[static_cast<int>(planeID/10000)].push_back(meanX);
+        yPosPerPlane[static_cast<int>(planeID/10000)].push_back(meanY);
     }
     return {secondariesPerPlane, secondariesPerEvent, secondariesVecPerEvent, clustersPerPlane, xPosPerPlane, yPosPerPlane};
 }
-std::vector<FitCalorimetryInfo> GetCalorimetryMultiLayerFitInformation(RawCalorimetryPerMap rawCaloMap)
+std::vector<FitCalorimetryInfo> GetCalorimetryMultiLayerFitInformation(AnaFlags cfg, RawCalorimetryPerMap rawCaloMap)
 {
     auto secondariesVecPerEvent = rawCaloMap.secVecPerEvent;
     std::vector<FitCalorimetryInfo> output;
@@ -231,11 +237,25 @@ std::vector<FitCalorimetryInfo> GetCalorimetryMultiLayerFitInformation(RawCalori
         std::vector<double> vsecondaries{};
         std::vector<int> vlayer{};
         std::vector<double> vradLength{};
-        for (int j = 0 ; j< secondariesVecPerEvent[i].size() ; j+=2)
+        int k;
+        if (cfg.caloConfig == "double") k = 2;
+        else k =1 ; 
+
+
+        for (int j = 0 ; j< secondariesVecPerEvent[i].size() ; j+=k)
         {
+            //std::cout << "j: " << j << "secondariesVecPerEvent[i]:  " << secondariesVecPerEvent[i][j] << std::endl;
             // layer index (each pair corresponds to one layer)
-            vlayer.push_back(j / 2);
-            vradLength.push_back((j/2 + 1)* radLength);
+            if (cfg.caloConfig == "double") 
+            {
+                vlayer.push_back(j / 2);
+                vradLength.push_back((j/2 + 1)* radLength);
+            }
+            else if (cfg.caloConfig == "single") 
+            {
+                vlayer.push_back(j);
+                vradLength.push_back((j+1)* radLength);
+            }
 
             // make sure we don't go out of bounds
             int sum = secondariesVecPerEvent[i][j];
@@ -246,20 +266,33 @@ std::vector<FitCalorimetryInfo> GetCalorimetryMultiLayerFitInformation(RawCalori
             vsecondaries.push_back(sum);
         }
         TGraph *gSecondaries = new TGraph(vradLength.size(), vradLength.data(), vsecondaries.data());
+    
+        TCanvas *c1 = new TCanvas("c1", "Secondaries", 800, 600);
+        gSecondaries->SetTitle("Secondaries vs Radiation Length;Radiation length;Secondaries");
+        gSecondaries->SetMarkerStyle(20);
+        gSecondaries->SetMarkerSize(1.0);
+        gSecondaries->SetLineWidth(2);
+
+        gSecondaries->Draw("APL");
+
+        c1->Update();
+        
 
         TF1 *f = new TF1("f", "[0]*pow([1]*x,[2]-1)*exp(-[1]*x)", 0, vradLength.back());
-        const double A_init = 500;
-        const double beta_init = 0.5;
-        const double alpha_init = 1.7;
+        const double A_init = cfg.calop0Guess;
+        const double beta_init = cfg.calop1Guess;
+        const double alpha_init = cfg.calop2Guess; //1.7
         f->SetParameters(A_init, beta_init, alpha_init);
         TFitResultPtr r = gSecondaries->Fit(f,"QS");
         double chi2 = f->GetChisquare();
         double ndf  = f->GetNDF();
         double chi2ndf = chi2 / ndf;
-
+        gSystem->mkdir("FitFail", kTRUE);
+        //c1->SaveAs(Form("FitFail/secondaries_event_%lld.png", i));
         if (r->Status() != 0) 
         {
             std::cout << "Fit for event " << i << " failed with status " << r->Status() << std::endl;
+            c1->SaveAs(Form("FitFail/secondaries_event_%lld.png", i));
             delete gSecondaries;
             delete f;
             continue;  // skip pushing bad fits
@@ -319,12 +352,13 @@ std::vector<TTree*> CaloPreProcessing(double inputThreshold, int runNumber, std:
     }
     //std::vector<TTree*> forest(planes.size());
     std::vector<TTree*> forest;
-    forest.resize(modules.size());
+    
 
     //std::cout << "modules.size(): " << modules.size() << std::endl;
 
     if (cfg.simProc == "MALTA2")
     {
+        forest.resize(modules.size());
         for (size_t i = 0; i < modules.size(); i++)
         {
             int m = modules[i];
@@ -340,6 +374,7 @@ std::vector<TTree*> CaloPreProcessing(double inputThreshold, int runNumber, std:
     }
     else
     {
+        forest.resize(planes.size());
         for (int i = 0; i < planes.size(); i++)
         {
             TTree* treeSplit = chainPixel->CopyTree(Form("iPlane==%d", planes[i]));

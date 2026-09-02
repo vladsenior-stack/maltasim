@@ -63,7 +63,7 @@ target_link_libraries(analysis_lib ${ROOT_LIBRARIES})
 
 # ── One executable per pipeline step ────────────────────────────────────────
 # Each main_*.cc just parses argv and calls the corresponding function
-set(steps Analysis Calorimetry Clustering Debug DigitalProcessing PRIOFIFOHWCProcessing Tracking)
+set(steps Analysis Calorimetry Clustering Debug DigitalProcessing PRIOFIFOFullDigitalProcessing PRIOFIFOHWCProcessing Tracking AnalysisCombined)
 
 foreach(step ${steps})
     add_executable(run_${step}

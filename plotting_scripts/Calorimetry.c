@@ -52,7 +52,8 @@ void Calorimetry()
     //std::vector<int> runNumbers= {100,101,102,103,104,105,106,121,122,123,124,125,126};
     //std::vector<int> runNumbers= {121,122,123,124,125,126};
     //std::vector<std::string> runFiles = { "FIFOideal", "FIFO100W1F", "FIFO500W1F", "FIFO500W0.001F", "FIFO500W0.01F"};//FIFO100w50nsf
-    std::vector<int> runNumbers = {200,201,202,203,204,205,206,207,208,209,210,211,212,213,214};
+    //std::vector<int> runNumbers = {200,201,202,203,204,205,206,207,208,209,210,211,212,213,214};
+    std::vector<int> runNumbers = {302,301,300,299,298,297,296,295,294,293};
     std::vector<int> thrVector = {200};
 
     //std::vector<std::string> runFiles = { "NominalFIFOx1"};//, "FIFOideal", "NominalFIFOx16", "NominalFIFOx32", "NominalFIFOx64"};
@@ -80,8 +81,11 @@ void Calorimetry()
     //std::vector<std::string> runFiles = { "HWC_SectorSize7_DebugNominal", "HWC_SectorSize11_DebugNominal", "HWC_SectorSize18_DebugNominal"};
     //std::vector<std::string> labels   = {"HWC_SectorSize=7", "HWC_SectorSize=11", "HWC_SectorSize=18"};
 
-    std::vector<std::string> runFiles = {"MALTA2", "FIFO", "HWC_SectorSize7_DebugNominal", "HWCFIXED_Optimized_SectorSize11"};
-    std::vector<std::string> labels   = {"Ideal case", "Original MALTA3", "Minimal MALTA3 HWC", "Optimized MALTA3 HWC"};
+    //std::vector<std::string> runFiles = {"MALTA2", "FIFO", "HWC_SectorSize7_DebugNominal", "HWCFIXED_Optimized_SectorSize11"};
+    //std::vector<std::string> labels   = {"Ideal case", "Original MALTA3", "Minimal MALTA3 HWC", "Optimized MALTA3 HWC"};
+
+    std::vector<std::string> runFiles = { "MALTA3"};
+    std::vector<std::string> labels   = {"MALTA3"};
 
     //std::vector<std::string> runFiles = { "SinglePlaneCheck", "MultiPlaneCheck"};
     //std::vector<std::string> labels   = {"Single Plane", "Multi Plane"};
@@ -96,7 +100,8 @@ void Calorimetry()
     std::vector<int> vmarkerStyle = {20, 21, 22, 20, 21, 22, 22};
     //std::vector<double> venergy = {5,10,15,20,25,30,50,200,400};
     //std::vector<double> venergy = {75,100,125,150,200,300};
-    std::vector<double> venergy = {5,10,20,30,50,75,100,125,150,200,300,500,750,1000,2000};
+    //std::vector<double> venergy = {5,10,20,30,50,75,100,125,150,200,300,500,750,1000,2000};
+    std::vector<double> venergy = {1, 5, 10, 30, 50, 100, 150, 200, 250, 300};    
     std::vector<double> venergyErr(runNumbers.size(), 0.0);
     
     TCanvas *c1 = new TCanvas("c1","numSecondaries",1200,800);
@@ -241,7 +246,7 @@ void Calorimetry()
             //else if (colorIndex == 3) gSecondaries->Draw("PL SAME");   
             else if (colorIndex >1) gSecondaries->Draw("PL SAME");  
             gSecondaries->SetMinimum(0);
-            gSecondaries->SetMaximum(6500);
+            gSecondaries->SetMaximum(400);
             gSecondaries->SetLineColor(vcolor[colorIndex - 1]);
             gSecondaries->SetTitle("Efficiency vs Threshold;Primary energy [GeV];Hits per Event");
             gSecondaries->SetMarkerStyle(vmarkerStyle[colorIndex - 1]);

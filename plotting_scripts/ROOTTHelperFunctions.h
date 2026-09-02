@@ -415,7 +415,8 @@ ProcessedSimulation sort_simTree_Digital(int runNumber, std::string tag)
     { 
         sortedSummary->GetEntry(i);
         //std::cout << "Threshold: " << sThr << " Efficiency: " << sEff <<std::endl;
-        if ( true)
+        //if ( sThr !=220)
+        if (true)
         {
             vThr.push_back(sThr);
             vThrNoErr.push_back(0);

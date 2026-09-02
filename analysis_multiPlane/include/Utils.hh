@@ -11,3 +11,4 @@ std::string getVarFromConfig();
 std::vector<Module> LoadModules(const std::string& filename);
 std::map<int, Offset> LoadGeometry(const std::string& geoPath, const DetectorConfig& cfg);
 DetectorConfig LoadConfig(const std::string& configPath);
+std::vector<int> BuildPlaneIDs(const AnaFlags& cfg);

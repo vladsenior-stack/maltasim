@@ -2,6 +2,7 @@
 #pragma once
 #include <unordered_set>
 #include <vector>
+#include <map>
 #include <string>
 #include <cstddef>  
 #include <math.h>
@@ -65,7 +66,8 @@ struct RawCalorimetryPerMap
 {
     std::unordered_map<int, std::vector<int>> secPerPlane;
     std::unordered_map<int, int> secPerEvent;
-    std::unordered_map<int, std::vector<int>> secVecPerEvent;
+    //std::unordered_map<int, std::vector<int>> secVecPerEvent;
+    std::map<int, std::map<int, int>> secVecPerEvent;
     std::unordered_map<int, std::vector<int>> clPerPlane;
     std::unordered_map<int, std::vector<int>> xPosPerPlane;
     std::unordered_map<int, std::vector<int>> yPosPerPlane;

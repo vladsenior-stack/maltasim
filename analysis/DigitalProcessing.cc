@@ -221,6 +221,9 @@ void DigitalProcessing(double inputThreshold, int runNumber, std::string saveNam
         // Now I have my words in their correct time buckets. Next is the merging logic.
 
         std::vector<std::pair<__uint128_t, double>> mergedWords;
+        std::cout << "THE NUMBER OF WORDS IN THIS RUN IS: " << digitizedWords.size() << std::endl;
+        int numMerg = 0;
+        double sizeMerg = 0;
         for (int i =0; i< digitizedWords.size(); i++)
         {
             // This was not initialized before leading to weird first word
@@ -228,7 +231,6 @@ void DigitalProcessing(double inputThreshold, int runNumber, std::string saveNam
             std::vector<double> leadingTime{};
             int aux = 0;
             int count = 0;
-            //if(digitizedWords[i].size()>=2) std::cout << "New Word" << std::endl;
             for (auto [word, timing] : digitizedWords[i])
             {
                 if(verbose)std::cout << "Word: " << std::bitset<30>(word) << std::endl;
@@ -312,6 +314,8 @@ void DigitalProcessing(double inputThreshold, int runNumber, std::string saveNam
                // Generalized version
                if (aux >= 2)
                 {
+                    numMerg++;
+                    sizeMerg+=aux;
                     if ( (mergedWord & 0x3FFF) != (word & 0x3FFF) )
                     {
                         // Build masks generically from field lengths
@@ -383,7 +387,8 @@ void DigitalProcessing(double inputThreshold, int runNumber, std::string saveNam
             leadingTime.clear();
         }
         savePlot(directoryPath, runPath, inputThreshold, saveName, h2MissMerged, "h2MissMerged");
-
+        std::cout << "Number of merging: " << numMerg << std::endl;
+        std::cout << "Average size of merging: " << sizeMerg / numMerg << std::endl;
         // Now I have merged words. Next step is decoding them back to position and time
         // However, first I need the infrastructure to save them in a root tree.
         mkdir((inputPath + saveName).c_str(), 0777);

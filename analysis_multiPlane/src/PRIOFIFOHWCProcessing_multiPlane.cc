@@ -25,7 +25,7 @@ void PRIOFIFOHWCProcessing_multiPlane(double inputThreshold, int runNumber, std:
     ThresholdMap thresholdMap = generateThrMap(inputThreshold, runNumber, saveName, config, std::random_device{}());
     std::cout << "generateThrMap done!" << std::endl;
     auto multiPlanes = CaloPreProcessing(inputThreshold, runNumber, saveName, config);
-    std::cout << "CaloPreProcessing done!" << std::endl;
+    std::cout << "CaloPreProcessing done! : " << multiPlanes.size() << std::endl;
     std::string inputPath = config.inputPath + Form("_%04d/", runNumber);
     DetectorConfig detConfig = LoadConfig(inputPath + "flags.cfg");
     std::cout << "LoadConfig done!" << std::endl;

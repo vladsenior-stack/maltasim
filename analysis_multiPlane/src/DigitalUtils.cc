@@ -675,3 +675,116 @@ ThresholdMap generateThrMap(double inputThreshold, int runNumber, std::string sa
 
     return result;
 }
+
+std::vector<ProcessedHit> DecodeMALTA3FullHits(const std::vector<MALTA3Word>& words, int planeID, AnaFlags cfg)
+{
+    std::vector<ProcessedHit> output;
+
+    for (const auto& encodedWord : words)
+    {
+        const auto decodedHits = decodedDigitalWord(encodedWord.word, cfg);
+
+        for (const auto& hit : decodedHits)
+        {
+            output.push_back({planeID, hit.x, hit.y, encodedWord.time, hit.nHit});
+        }
+    }
+
+    return output;
+}
+
+std::vector<MALTA3Word> MemorySynchronizeFull(const std::vector<MALTA3Word>& wordsAfterBus, AnaFlags cfg)
+{
+    if (cfg.SRAMFrequency <= 0.0)
+    {
+        throw std::invalid_argument("SRAMFrequency must be greater than zero");
+    }
+
+    struct FullSRAMState
+    {
+        std::vector<int> busOccupancy;
+        std::queue<int> occupiedBuses;
+
+        double previousTiming = 0.0;
+        double synchronizationTime = 0.0;
+
+        int missedHitCount = 0;
+
+        FullSRAMState() : busOccupancy(512, 0)
+        {
+        }
+    };
+
+    FullSRAMState state;
+
+    std::vector<MALTA3Word> wordsAfterSRAM;
+    wordsAfterSRAM.reserve(wordsAfterBus.size());
+
+    for (const auto& inputWord : wordsAfterBus)
+    {
+        const __uint128_t word = inputWord.word;
+        const double timing = inputWord.time;
+
+        const int doubleColumn = static_cast<int>(word & 0xFF);
+
+        const int parity = (word & (__uint128_t{1} << 8)) != 0;
+
+        // Two buses per double column.
+        const int bus = 2 * doubleColumn + parity;
+
+        if (bus < 0 || bus >= static_cast<int>(state.busOccupancy.size()))
+        {
+            throw std::out_of_range("Decoded MALTA3 bus index is outside [0, 511]");
+        }
+
+        state.synchronizationTime += timing - state.previousTiming;
+
+        state.previousTiming = timing;
+
+        const int numberOfReads = static_cast<int>(std::floor(state.synchronizationTime / cfg.SRAMFrequency));
+
+        for (int read = 0; read < numberOfReads; ++read)
+        {
+            if (!state.occupiedBuses.empty())
+            {
+                const int busToDrain = state.occupiedBuses.front();
+
+                --state.busOccupancy[busToDrain];
+
+                if (state.busOccupancy[busToDrain] == 0)
+                {
+                    state.occupiedBuses.pop();
+                }
+            }
+        }
+
+        state.synchronizationTime -= numberOfReads * cfg.SRAMFrequency;
+
+        if (state.busOccupancy[bus] >= cfg.sramDepth)
+        {
+            ++state.missedHitCount;
+            continue;
+        }
+
+        if (state.busOccupancy[bus] == 0)
+        {
+            state.occupiedBuses.push(bus);
+        }
+
+        ++state.busOccupancy[bus];
+
+        // Preserve the complete MALTA3 word and its original
+        // timing. Unlike MemorySynchronize(), no HWC
+        // conversion is performed.
+        wordsAfterSRAM.push_back(inputWord);
+    }
+
+    std::sort(wordsAfterSRAM.begin(), wordsAfterSRAM.end(), [](const MALTA3Word& left, const MALTA3Word& right)
+        {
+            return left.time < right.time;
+        });
+
+    std::cout << "Full-word SRAM missed hit count: " << state.missedHitCount << std::endl;
+
+    return wordsAfterSRAM;
+}

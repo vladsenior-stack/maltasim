@@ -13,5 +13,5 @@ std::vector<FullCalorimetryInfo> ProcessCalorimetry(std::vector<CaloHits> calori
 std::vector<FullCalorimetryInfo> ProcessLastEventCalorimetry(std::vector<FullCalorimetryInfo> output, std::unordered_map<int, PlaneState>& planeStates, std::unordered_map<int, Long64_t>& posIndexMap, std::unordered_map<int, Long64_t>& eventIDMap, std::vector<CaloHits> caloHits, std::vector<PositionHits> positions);
 void FillClusterTree(AnaFlags cfg, int runNumber, std::string saveName, double threshold, std::vector<FullCalorimetryInfo> caloHits);
 RawCalorimetryPerMap GetCalorimetryAnalyzedHits( int runNumber, std::string saveName, double threshold);
-std::vector<FitCalorimetryInfo> GetCalorimetryMultiLayerFitInformation(RawCalorimetryPerMap rawCaloMap);
+std::vector<FitCalorimetryInfo> GetCalorimetryMultiLayerFitInformation(AnaFlags cfg, RawCalorimetryPerMap rawCaloMap);
 std::vector<TTree*> CaloPreProcessing(double inputThreshold, int runNumber, std::string saveName, AnaFlags cfg);

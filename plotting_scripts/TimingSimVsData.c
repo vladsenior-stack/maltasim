@@ -247,7 +247,7 @@ void TimingSimVsData()
     TLatex *t4 = new TLatex();
     t4->SetTextSize(0.043);
     t4->SetNDC();
-    t4->DrawLatex(0.26, 0.92, Form("#bf{MALTA2 Simulation}, 30#mum EPI"));
+    t4->DrawLatex(0.26, 0.92, Form("#bf{MALTA2 Data vs Sim.} 30#mum EPI"));
 
     leg2->Draw();
 

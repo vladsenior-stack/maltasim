@@ -10,8 +10,8 @@
 
 void mergingStatistics()
 {
-    int runNumber = 1;
-    std::string tag = "MergingInfo32x2";
+    int runNumber = 245;
+    std::string tag = "0.5ns";
     int thr = 200;
     std::string summaryPath = Form("Results/local_%04d/%s/Plane0ReconstructedHitsThr%i.root", runNumber, tag.c_str(), thr);
     std::cout << "Opening: " << summaryPath << std::endl;
@@ -56,9 +56,9 @@ void mergingStatistics()
     {
         mergedTree->GetEntry(i);
         if(deltaX > 0) hdeltaX->Fill(deltaX);
-        if (deltaX >2) deadX++;
+        if (deltaX >3) deadX++;
         if(deltaY > 0) hdeltaY->Fill(deltaY);
-        if (deltaY >2) deadY++;
+        if (deltaY >3) deadY++;
         if (groupMerging) groupCount++;
         if (parityMerging) parCount++;
         if (dcMerging) dcCount++;

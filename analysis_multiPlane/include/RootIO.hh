@@ -4,6 +4,7 @@
 #include "Calorimetry_multiPlane.hh"
 #include "Analysis_multiPlane.hh"
 #include "PRIOFIFOHWCProcessing_multiPlane.hh"
+#include "AnalysisCombined_multiPlane.hh"
 #include "Tracking_multiPlane.hh"
 #include <TFile.h>
 #include <TH1.h>
@@ -20,7 +21,7 @@ void CloseFile(TFile* outfile);
 void SaveResidualHisto(std::vector<Residual> residuals, int planeZ, double threshold, int runNumber, std::string saveName, AnaFlags cfg);
 void FillTrackedTree(std::vector<ClusteredHit> allClusters, TFile* outfile, int planeZ);
 void SaveHistograms(std::vector<TH2D*> histograms2D, std::vector<TH1D*> histograms1D, TH2D* auxiliaryHisto, AnaFlags cfg, double threshold, int runNumber, std::string saveName);
-void SaveSummaryRoot(AnaFlags cfg, int runNumber, std::string saveName, double threshold, AnalyzedHit statistics);
+void SaveSummaryRoot(AnaFlags cfg, int runNumber, std::string saveName, double threshold, int planeZ, AnalyzedHit statistics);
 void SaveCalorimetryHistograms(RawCalorimetryPerMap rawCaloMap, std::vector<FitCalorimetryInfo> fitCaloMap, int runNumber, std::string saveName, double threshold);
 void FillMALTA3HWCTree(std::pair<std::vector<ProcessedHit>, std::vector<ProcessedHit>> malta3Hits, AnaFlags cfg, double threshold, int runNumber, std::string saveName);
 void savePlot (std::string directoryPath, std::string runPath, double threshold, std::string saveName, TH1* hist, std::string histName);
@@ -32,3 +33,5 @@ TFile* CreateClusteredTree(AnaFlags cfg, double threshold, int runNumber, std::s
 std::vector<AnalysisHits> GetAnalysisHits(AnaFlags cfg, double threshold, int runNumber, std::string saveName, int planeZ);
 std::vector<CaloHits> GetCalorimetryHits(AnaFlags cfg, int runNumber, std::string saveName, double threshold);
 std::pair<std::vector<float>, std::vector<float>> GetPositionCalorimetry(int currentEvent, std::unordered_map<int, Long64_t>& posIndexMap, const std::vector<CaloHits>& caloHits, const std::vector<PositionHits>& positions, PlaneState& state);
+void FillMALTA3Tree(const std::pair<std::vector<ProcessedHit>, std::vector<ProcessedHit>>& malta3Hits, AnaFlags cfg, double threshold, int runNumber, const std::string& saveName);
+void FillReconstructedTrackTree(const std::vector<ReconstructedTrack>& reconstructedTracks, AnaFlags cfg , int runNumber, const std::string& saveName, double inputThreshold);

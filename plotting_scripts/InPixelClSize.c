@@ -83,7 +83,10 @@ void InPixelClSize()
     // Simulation in-pixel plots
     //std::string path = "Plots/local_0011/Final/histos.root";
     //std::string path = "Plots/local_0120/Final/histos.root";
-    std::string path = "Plots/local_0131/LowStat/histos.root";
+    //std::string path = "Plots/local_0249/NoJitter/histos.root";
+    //std::string path = "Plots/local_0131/LowStat/histos.root";
+    //std::string path = "Plots/local_0235/Test2/histos.root";
+    std::string path = "Plots/local_0251/Test/histos.root";
     //std::string path = "Plots/local_0011/offsetX-0.52Y+0.53mu/histos.root";
 
     TFile *simuThresholdFile = TFile::Open(path.c_str(), "READ");
@@ -92,9 +95,9 @@ void InPixelClSize()
         return;
     }
     TDirectory *dir = (TDirectory*)simuThresholdFile->Get("Thr200");
-    TH2D *h2PASSInPixel   = (TH2D*) dir->Get("h2PASSInPixel");
-    TH2D *h2ClSizeInPixel = (TH2D*) dir->Get("h2ClSizeInPixel");
-    TH2D *h2TimingInPixel = (TH2D*) dir->Get("h2TimingInPixel");
+    TH2D *h2PASSInPixel   = (TH2D*) dir->Get("h2PASSInPixel_planeZ0");
+    TH2D *h2ClSizeInPixel = (TH2D*) dir->Get("h2ClSizeInPixel_planeZ0");
+    TH2D *h2TimingInPixel = (TH2D*) dir->Get("h2TimingInPixel_planeZ0");
 
     double simuClSizeMean = Get2DMean(h2ClSizeInPixel);
     double simuEffMean = Get2DMean(h2PASSInPixel);
@@ -164,7 +167,7 @@ void InPixelClSize()
     h2dataTimingInPixel->SetMinimum(-2.2);
     h2dataTimingInPixel->SetMaximum(3.5);
 
-    h2PASSInPixel->SetMinimum(90);
+    h2PASSInPixel->SetMinimum(93); //90
     h2PASSInPixel->SetMaximum(100);
     h2dataPASSInPixel->SetMinimum(90);
     h2dataPASSInPixel->SetMaximum(100);
@@ -229,8 +232,8 @@ void InPixelClSize()
 
     TH2D *h2dataClSizeInPixelResidual_rebinned = (TH2D*)h2dataClSizeInPixelResidual->Rebin2D(1, 1);
 
-    h2dataClSizeInPixelResidual_rebinned->SetMinimum(-10);
-    h2dataClSizeInPixelResidual_rebinned->SetMaximum(10);
+    h2dataClSizeInPixelResidual_rebinned->SetMinimum(-15);
+    h2dataClSizeInPixelResidual_rebinned->SetMaximum(15);
     h2dataClSizeInPixelResidual_rebinned->GetZaxis()->SetTitle("Cl. Size Rel diff [%]");
 
     for (int i = 1; i <= h2dataPASSInPixelResidual->GetNbinsX(); ++i) 
@@ -263,10 +266,14 @@ void InPixelClSize()
     h2dataPASSInPixelResidual->GetZaxis()->SetTitle("Eff. Rel diff [%]");
 
     TCanvas *c1 = new TCanvas("c1","SIMU In-pix Eff",800,800);
+    //c1->SetTopMargin(0.26);    // leave space for title
+    //c1->SetBottomMargin(0.12); // leave space for X axis labels
+    //c1->SetLeftMargin(0.2);   // leave space for Y axis labels
+    //c1->SetRightMargin(0.2);  // keep right side small for square plot
     c1->SetTopMargin(0.26);    // leave space for title
     c1->SetBottomMargin(0.12); // leave space for X axis labels
-    c1->SetLeftMargin(0.2);   // leave space for Y axis labels
-    c1->SetRightMargin(0.2);  // keep right side small for square plot
+    c1->SetLeftMargin(0.5);   // leave space for Y axis labels
+    c1->SetRightMargin(0.35);  // keep right side small for square plot
     TCanvas *c2 = new TCanvas("c2","SIMU In-pix ClSize",800,800);
     c2->SetTopMargin(0.26);    // leave space for title
     c2->SetBottomMargin(0.12); // leave space for X axis labels
@@ -334,10 +341,12 @@ void InPixelClSize()
     TLatex *t1 = new TLatex();
     t1->SetTextSize(0.043);
     t1->SetNDC();
-    t1->DrawLatex(0.23, 0.78, Form("#splitline{#bf{MALTA2 Simulation}, 30#mum EPI}{       <Eff.> = %.2f #pm 0.01%}", simuEffMean));
+    //t1->DrawLatex(0.23, 0.78, Form("#splitline{#bf{MALTA2 Simulation}, 30#mum EPI}{       <Eff.> = %.2f #pm 0.01%}", simuEffMean));
+
 
     // Draw vertical line at xMid
-    TLine *lineX1 = new TLine(xMid, yMin, xMid, yMax);
+    //TLine *lineX1 = new TLine(xMid, yMin, xMid, yMax);
+    TLine *lineX1 = new TLine(xMid, yMin, xMid, 292); //292
     lineX1->SetLineColor(kBlack);
     lineX1->SetLineWidth(3);
     lineX1->Draw("same");
@@ -346,9 +355,47 @@ void InPixelClSize()
     lineY1->SetLineColor(kBlack);
     lineY1->SetLineWidth(3);
     lineY1->Draw("same");
+    
+    TLine *lineY20 = new TLine(xMin, 72.8, xMax, 72.4);
+    lineY20->SetLineColor(kBlack);
+    lineY20->SetLineWidth(3);
+    lineY20->Draw("same");
+    TLine *lineY30 = new TLine(xMin, 109.2, xMax, 109.2);
+    lineY30->SetLineColor(kBlack);
+    lineY30->SetLineWidth(3);
+    lineY30->Draw("same");
+    TLine *lineY40 = new TLine(xMin, 145.6, xMax, 145.6);
+    lineY40->SetLineColor(kBlack);
+    lineY40->SetLineWidth(3);
+    lineY40->Draw("same");
+    TLine *lineY50 = new TLine(xMin, 182, xMax, 182);
+    lineY50->SetLineColor(kBlack);
+    lineY50->SetLineWidth(3);
+    lineY50->Draw("same");
+    TLine *lineY60 = new TLine(xMin, 218.4, xMax, 218.4);
+    lineY60->SetLineColor(kBlack);
+    lineY60->SetLineWidth(3);
+    lineY60->Draw("same");
+    TLine *lineY70 = new TLine(xMin, 254.8, xMax, 254.8);
+    lineY70->SetLineColor(kBlack);
+    lineY70->SetLineWidth(3);
+    lineY70->Draw("same");
+    
     h2PASSInPixel->GetZaxis()->SetTitle("Efficiency [%]");
+    //h2PASSInPixel->GetZaxis()->SetTitleOffset(1.4);
+    //h2PASSInPixel->GetXaxis()->SetTitleOffset(1.1);
+    
     h2PASSInPixel->GetZaxis()->SetTitleOffset(1.6);
     h2PASSInPixel->GetXaxis()->SetTitleOffset(1.1);
+    h2PASSInPixel->GetXaxis()->SetNdivisions(2, kFALSE);
+    h2PASSInPixel->GetXaxis()->SetTitleSize(0.025);
+    h2PASSInPixel->GetYaxis()->SetTitleSize(0.025);
+    h2PASSInPixel->GetZaxis()->SetTitleSize(0.025);
+    h2PASSInPixel->GetXaxis()->SetLabelSize(0.025);
+    h2PASSInPixel->GetYaxis()->SetLabelSize(0.025);
+    h2PASSInPixel->GetZaxis()->SetLabelSize(0.025);
+    
+    
 
     gPad->Update();
     TPaletteAxis *palette1 = (TPaletteAxis*)h2PASSInPixel->GetListOfFunctions()->FindObject("palette");
@@ -361,6 +408,16 @@ void InPixelClSize()
         gPad->Modified();
         gPad->Update();
     }
+    // Added to shift the z axis. COmment it to get back to normal
+    gPad->Update();
+
+    auto palette = (TPaletteAxis*)h2PASSInPixel->GetListOfFunctions()->FindObject("palette");
+
+    palette->SetX1NDC(palette->GetX1NDC()- 0.14);
+    palette->SetX2NDC(palette->GetX2NDC()- 0.15);
+
+    gPad->Modified();
+    gPad->Update();
 
     c2->cd();
     h2ClSizeInPixel->Draw("COLZ");
@@ -611,7 +668,7 @@ void InPixelClSize()
     TLatex *t7 = new TLatex();
     t7->SetTextSize(0.043);
     t7->SetNDC();
-    t7->DrawLatex(0.24, 0.77, "#bf{MALTA2 Simulation}, 30#mum EPI");
+    t7->DrawLatex(0.24, 0.77, "#bf{MALTA2 Data vs Sim.} 30#mum EPI");
 
     gPad->Update();
     TPaletteAxis *palette7 = (TPaletteAxis*)h2dataClSizeInPixelResidual_rebinned->GetListOfFunctions()->FindObject("palette");
@@ -664,7 +721,7 @@ void InPixelClSize()
     TLatex *t9 = new TLatex();
     t9->SetTextSize(0.043);
     t9->SetNDC();
-    t9->DrawLatex(0.24, 0.77, "#bf{MALTA2 Simulation} 30#mum EPI");
+    t9->DrawLatex(0.24, 0.77, "#bf{MALTA2 Data vs Sim.} 30#mum EPI");
 
     gPad->Update();
     TPaletteAxis *palette9 = (TPaletteAxis*)h2dataPASSInPixelResidual->GetListOfFunctions()->FindObject("palette");
@@ -690,7 +747,7 @@ void InPixelClSize()
     TLatex *t10 = new TLatex();
     t10->SetTextSize(0.043);
     t10->SetNDC();
-    t10->DrawLatex(0.24, 0.9, "#bf{MALTA2 Simulation}, 30#mum EPI");
+    t10->DrawLatex(0.24, 0.9, "#bf{MALTA2 Data vs Sim.} 30#mum EPI");
     //Form("#bf{MALTA2} 30#mum EPI. Mean: %.2f, sigma: %.2f", mu1DClSizeResidual, sigma1DClSizeResidual)
 
     TLegend *leg1 = new TLegend(0.19,0.79,0.45,0.83);
@@ -717,7 +774,7 @@ void InPixelClSize()
     TLatex *t11 = new TLatex();
     t11->SetTextSize(0.05);
     t11->SetNDC();
-    t11->DrawLatex(0.21, 0.9, "#bf{MALTA2 Simulation}, 30#mum EPI");
+    t11->DrawLatex(0.21, 0.9, "#bf{MALTA2 Data vs Sim.} 30#mum EPI");
     //Form("#bf{MALTA2} 30#mum EPI. Mean: %.2f, sigma: %.2f", mu1DClSizeResidual, sigma1DClSizeResidual)
 
     TLegend *leg2 = new TLegend(0.2,0.68,0.45,0.75);
@@ -751,6 +808,7 @@ void InPixelClSize()
     c6->SaveAs("PublicPlots/Data_2DTiming.C");
 
     c7->SaveAs("PublicPlots/Residual_2DClSize.pdf");
+    c7->SaveAs("PublicPlots/Residual_2DClSize.png");
     c7->SaveAs("PublicPlots/Residual_2DClSize.C");
 
     c9->SaveAs("PublicPlots/Residual_2DEff.pdf");
