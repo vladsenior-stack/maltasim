@@ -144,3 +144,21 @@ DetectorConfig LoadConfig(const std::string& configPath)
     dc.momZ            = config["particleMomentumZ"];
     return dc;
 }
+
+std::vector<int> BuildPlaneIDs(const AnaFlags& cfg)
+{
+    std::vector<int> planes;
+
+    for (int iz = 0; iz < cfg.nPlanes_100; ++iz)
+    {
+        for (int iy = 0; iy < cfg.nPlanes_10; ++iy)
+        {
+            for (int ix = 0; ix < cfg.nPlanes_1; ++ix)
+            {
+                planes.push_back(iz * 10000 + iy * 100 + ix);
+            }
+        }
+    }
+
+    return planes;
+}

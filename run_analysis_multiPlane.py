@@ -6,7 +6,9 @@ parser = argparse.ArgumentParser()
 parser.add_argument("-r", "--run"         , help="Run number"      , type=str           , required =True)
 parser.add_argument("-s", "--save"        , help="Save name"       , type = str         , required = True)
 parser.add_argument("-d", "--digitize"    , help="Digitize the raw data"                , action="store_true")
-parser.add_argument("-fHWC", "--fifoHWC"    , help="FIFO HWC MALTA3 "                   , action="store_true")
+parser.add_argument("-f", "--fifo"        , help="FIFO STD MALTA3 "                     , action="store_true")
+parser.add_argument("-ac", "--ancomb"     , help="EIC Combine analysis "                , action="store_true")
+parser.add_argument("-fHWC", "--fifoHWC"  , help="FIFO HWC MALTA3 "                     , action="store_true")
 parser.add_argument("-t", "--tracking"    , help="Track matching"                       , action="store_true")
 parser.add_argument("-c", "--clustering"  , help="Cluster the hits"                     , action="store_true")
 parser.add_argument("-C", "--calorimetry" , help="Calorimetry analysis"                 , action="store_true")
@@ -38,6 +40,10 @@ if not args.proteus:
                 command = [f"{build_dir}/run_DigitalProcessing", str(thr), str(runNumber), saveName, "0"]
                 subprocess.run(command, check=True, env=env)
 
+            if args.fifo:
+                command = [f"{build_dir}/run_PRIOFIFOFullDigitalProcessing", str(thr), str(runNumber), saveName]
+                subprocess.run(command, check=True, env=env)
+                
             if args.fifoHWC:
                 command = [f"{build_dir}/run_PRIOFIFOHWCProcessing", str(thr), str(runNumber), saveName]
                 subprocess.run(command, check=True, env=env)
@@ -56,6 +62,10 @@ if not args.proteus:
 
             if args.calorimetry:
                 command = [f"{build_dir}/run_Calorimetry", str(thr), str(runNumber), saveName]
+                subprocess.run(command, check=True, env=env)
+
+            if args.ancomb:
+                command = [f"{build_dir}/run_AnalysisCombined", str(thr), str(runNumber), saveName]
                 subprocess.run(command, check=True, env=env)
 
 savePath = f"Plots/local_{runNumber:04d}/{saveName}"

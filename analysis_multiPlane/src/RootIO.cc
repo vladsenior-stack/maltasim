@@ -55,7 +55,7 @@ void FillTrackedTree(std::vector<FullTrackInfo> trackedHits, TFile* outfile, int
     TTree *trackedTree = new TTree(Form("TrackedHits_planeZ%d",planeZ), Form("Tracked Hits in PlaneZ %d",planeZ));
     // Variables for branches
     double vertexX, vertexY, vertexZ, vertexTime, DUTLocalTime;
-    int DUTPixX, DUTPixY, trackID, DUTnHits, planeData;
+    int DUTPixX, DUTPixY, trackID, DUTnHits, planeData,mcFlag;
 
     // Create branches
     trackedTree->Branch("planeID", &planeData, "planeID/I");
@@ -67,6 +67,7 @@ void FillTrackedTree(std::vector<FullTrackInfo> trackedHits, TFile* outfile, int
     trackedTree->Branch("DUTPixY", &DUTPixY, "DUTPixY/I");
     trackedTree->Branch("DUTnHits", &DUTnHits, "DUTnHits/I");
     trackedTree->Branch("DUTLocalTime", &DUTLocalTime, "DUTLocalTime/D");
+    trackedTree->Branch("mcFlag", &mcFlag, "mcFlag/I");
 
     for (const auto& el : trackedHits)
     {
@@ -79,6 +80,7 @@ void FillTrackedTree(std::vector<FullTrackInfo> trackedHits, TFile* outfile, int
         DUTPixY = el.dutY;
         DUTnHits = el.dutNHits;
         DUTLocalTime = el.dutTime;
+        mcFlag = el.mcFlag;
         trackedTree->Fill();
     }
     outfile->cd();  
@@ -111,7 +113,7 @@ void FillTrackedTree(std::vector<ClusteredHit> allClusters, TFile* outfile, int 
     TTree *analysisTree = new TTree(Form("analyzedHits_planeZ%d",planeZ), Form("analyzedHits_planeZ%d",planeZ));
     // Variables for branches
     double analysisVertexX, analysisVertexY, timing, correctedTiming;
-    int analysisClSize, clPlaneID;
+    int analysisClSize, clPlaneID, clMCFlag;
     // Create branches
     analysisTree->Branch("planeID", &clPlaneID, "planeID/I");
     analysisTree->Branch("analysisVertexX", &analysisVertexX, "analysisVertexX/D");
@@ -119,6 +121,7 @@ void FillTrackedTree(std::vector<ClusteredHit> allClusters, TFile* outfile, int 
     analysisTree->Branch("clSize", &analysisClSize, "clSize/I");
     analysisTree->Branch("timing", &timing, "timing/D");
     analysisTree->Branch("correctedTiming", &correctedTiming, "correctedTiming/D");
+    analysisTree->Branch("mcFlag", &clMCFlag, "mcFlag/I");
 
     for (const auto& el : allClusters)
     {
@@ -128,6 +131,7 @@ void FillTrackedTree(std::vector<ClusteredHit> allClusters, TFile* outfile, int 
         analysisClSize = el.clSize;
         timing = el.timing;
         correctedTiming = el.corrTiming;
+        clMCFlag = el.mcFlag;
         analysisTree->Fill();
     }
     outfile->cd();  
@@ -154,7 +158,7 @@ void SaveHistograms(std::vector<TH2D*> histograms2D, std::vector<TH1D*> histogra
     savePlot(directoryPath, runPath, threshold, saveName, histograms1D[kPASSInPixelXProj], histograms1D[kPASSInPixelXProj]->GetName());
     savePlot(directoryPath, runPath, threshold, saveName, histograms1D[kPASSInPixelYProj], histograms1D[kPASSInPixelYProj]->GetName());
 }
-void SaveSummaryRoot(AnaFlags cfg, int runNumber, std::string saveName, double threshold, AnalyzedHit statistics)
+void SaveSummaryRoot(AnaFlags cfg, int runNumber, std::string saveName, double threshold, int planeZ, AnalyzedHit statistics)
 {
     std::string directoryPath = cfg.localPath +"/Plots/";
     std::string runPath = Form("local_%04d/", runNumber);
@@ -163,6 +167,7 @@ void SaveSummaryRoot(AnaFlags cfg, int runNumber, std::string saveName, double t
     // Try opening the file in UPDATE mode (read + write)
     std::string summaryPath = (directoryPath + runPath + saveName + "/summary.root").c_str();
     double summaryThreshold, summaryEff, summaryEffErr, summaryClSize, summaryClSizeErr, summaryTiming;
+    int summaryPlaneID = -1;
 
     TFile *f = TFile::Open(summaryPath.c_str(), "UPDATE");
     if (!f || f->IsZombie()) {
@@ -171,11 +176,20 @@ void SaveSummaryRoot(AnaFlags cfg, int runNumber, std::string saveName, double t
     }
     // Check if the tree exists
     TTree *summaryTree = (TTree*) f->Get("summaryTree");
+    if (summaryTree && !summaryTree->GetBranch("planeID"))
+    {
+        std::cout << "Old summary tree without planeID branch found - recreating." << std::endl;
+        f->Close();
+        delete f;
+        f = new TFile(summaryPath.c_str(), "RECREATE");
+        summaryTree = nullptr;
+    }
     if (!summaryTree) 
     {
         std::cout << "Creating new summary tree" << std::endl;
         summaryTree = new TTree("summaryTree", "summary Tree");
         summaryTree->Branch("threshold", &summaryThreshold, "threshold/D");
+        summaryTree->Branch("planeID", &summaryPlaneID, "planeID/I");
         summaryTree->Branch("efficiency", &summaryEff, "efficiency/D");
         summaryTree->Branch("effError", &summaryEffErr, "effError/D");
         summaryTree->Branch("clSize", &summaryClSize, "clSize/D");
@@ -188,6 +202,7 @@ void SaveSummaryRoot(AnaFlags cfg, int runNumber, std::string saveName, double t
     }
 
     summaryTree->SetBranchAddress("threshold", &summaryThreshold);
+    summaryTree->SetBranchAddress("planeID", &summaryPlaneID);
     summaryTree->SetBranchAddress("efficiency",  &summaryEff);
     summaryTree->SetBranchAddress("effError",  &summaryEffErr);
     summaryTree->SetBranchAddress("clSize", &summaryClSize);
@@ -195,6 +210,7 @@ void SaveSummaryRoot(AnaFlags cfg, int runNumber, std::string saveName, double t
     summaryTree->SetBranchAddress("timing", &summaryTiming);
 
     summaryThreshold = threshold;
+    summaryPlaneID = planeZ;
     summaryEff = statistics.avgEff;
     summaryEffErr = statistics.errEff;
     summaryClSize = statistics.avgClSize;
@@ -202,8 +218,8 @@ void SaveSummaryRoot(AnaFlags cfg, int runNumber, std::string saveName, double t
     summaryTiming = statistics.avgTiming;
     summaryTree->Fill();
 
-    std::cout << "Saving values: " << "Threshold: " << threshold << "; avgEff: " << summaryEff << "; summaryEffErr: " 
-              << summaryEffErr << "; avgClSize: " << summaryClSize << ";avgTiming: " << summaryTiming << std::endl;
+    std::cout << "Saving values: " << "planeZ: " << planeZ << "; Threshold: " << threshold << "; avgEff: " << summaryEff << "; summaryEffErr: " 
+               << summaryEffErr << "; avgClSize: " << summaryClSize << ";avgTiming: " << summaryTiming << std::endl;
 
     f->cd();
     summaryTree->Write("", TObject::kOverwrite); // overwrite tree object in directory
@@ -337,6 +353,7 @@ void SaveCalorimetryHistograms(RawCalorimetryPerMap rawCaloMap, std::vector<FitC
     outHistFile->Close();
 }
 void FillMALTA3HWCTree(std::pair<std::vector<ProcessedHit>, std::vector<ProcessedHit>> malta3Hits, AnaFlags cfg, double threshold, int runNumber, std::string saveName)
+/*
 {
     auto hitTree = malta3Hits.first;
     auto positionTree = malta3Hits.second;
@@ -388,6 +405,165 @@ void FillMALTA3HWCTree(std::pair<std::vector<ProcessedHit>, std::vector<Processe
     reconstructedTree->Write();
     posTree->Write();
     outfile->Close();
+}
+*/
+{
+    auto hitTree = malta3Hits.first;
+    auto positionTree = malta3Hits.second;
+
+    std::string inputPath = cfg.inputPath + Form("_%04d/", runNumber);
+    mkdir((inputPath + saveName).c_str(), 0777);
+
+    std::string outFileName =
+        inputPath + saveName + "/Plane0ReconstructedHitsThr" +
+        std::to_string(int(threshold)) + ".root";
+
+    TFile *outfile = new TFile(outFileName.c_str(), "UPDATE");
+    outfile->cd();
+
+    // Variables for ReconstructedHits branches
+    int reconstructedPixX, reconstructedPixY, nHits, planeVal;
+    double reconstructedTiming;
+
+    // Get existing tree, or create it if it does not exist yet
+    TTree *reconstructedTree =
+        dynamic_cast<TTree*>(outfile->Get("ReconstructedHits"));
+
+    if (!reconstructedTree)
+    {
+        reconstructedTree = new TTree("ReconstructedHits", "Reconstructed Hits");
+
+        reconstructedTree->Branch("planeID", &planeVal, "planeID/I");
+        reconstructedTree->Branch("PixX", &reconstructedPixX, "PixX/I");
+        reconstructedTree->Branch("PixY", &reconstructedPixY, "PixY/I");
+        reconstructedTree->Branch("timing", &reconstructedTiming, "timing/D");
+        reconstructedTree->Branch("NHits", &nHits, "NHits/I");
+    }
+    else
+    {
+        reconstructedTree->SetBranchAddress("planeID", &planeVal);
+        reconstructedTree->SetBranchAddress("PixX", &reconstructedPixX);
+        reconstructedTree->SetBranchAddress("PixY", &reconstructedPixY);
+        reconstructedTree->SetBranchAddress("timing", &reconstructedTiming);
+        reconstructedTree->SetBranchAddress("NHits", &nHits);
+    }
+
+    // Variables for PositionHits branches
+    int stripSaveX, stripSaveY;
+    double timingSave;
+
+    // Get existing tree, or create it if it does not exist yet
+    TTree *posTree =
+        dynamic_cast<TTree*>(outfile->Get("PositionHits"));
+
+    if (!posTree)
+    {
+        posTree = new TTree("PositionHits", "Position Hits");
+
+        posTree->Branch("planeID", &planeVal, "planeID/I");
+        posTree->Branch("stripX", &stripSaveX, "stripX/I");
+        posTree->Branch("stripY", &stripSaveY, "stripY/I");
+        posTree->Branch("timing", &timingSave, "timing/D");
+    }
+    else
+    {
+        posTree->SetBranchAddress("planeID", &planeVal);
+        posTree->SetBranchAddress("stripX", &stripSaveX);
+        posTree->SetBranchAddress("stripY", &stripSaveY);
+        posTree->SetBranchAddress("timing", &timingSave);
+    }
+
+    for (const auto& el : hitTree)
+    {
+        planeVal = el.planeID;
+        reconstructedPixX = el.x;
+        reconstructedPixY = el.y;
+        reconstructedTiming = el.time;
+        nHits = el.nHit;
+
+        reconstructedTree->Fill();
+    }
+
+    for (const auto& el : positionTree)
+    {
+        planeVal = el.planeID;
+        stripSaveX = el.x;
+        stripSaveY = el.y;
+        timingSave = el.time;
+
+        posTree->Fill();
+    }
+
+    outfile->cd();
+
+    reconstructedTree->Write("", TObject::kOverwrite);
+    posTree->Write("", TObject::kOverwrite);
+
+    outfile->Close();
+    delete outfile;
+}
+void FillMALTA3Tree(const std::pair<std::vector<ProcessedHit>, std::vector<ProcessedHit>>& malta3Hits, AnaFlags cfg, double threshold, int runNumber, const std::string& saveName)
+{
+    const auto& reconstructedHits = malta3Hits.first;
+    const auto& positionHits = malta3Hits.second;
+
+    const std::string inputPath = cfg.inputPath + Form("_%04d/", runNumber);
+
+    mkdir((inputPath + saveName).c_str(), 0777);
+
+    const std::string outputPath = inputPath + saveName + "/Plane0ReconstructedHitsThr" + std::to_string(static_cast<int>(threshold)) + ".root";
+
+    TFile outfile(outputPath.c_str(), "RECREATE");
+
+    int planeID;
+    int reconstructedPixX;
+    int reconstructedPixY;
+    int numberOfHits;
+    double reconstructedTiming;
+
+    TTree reconstructedTree("ReconstructedHits", "Reconstructed Hits");
+
+    reconstructedTree.Branch("planeID", &planeID, "planeID/I");
+    reconstructedTree.Branch("PixX", &reconstructedPixX, "PixX/I");
+    reconstructedTree.Branch("PixY", &reconstructedPixY, "PixY/I");
+    reconstructedTree.Branch("timing", &reconstructedTiming, "timing/D");
+    reconstructedTree.Branch("NHits", &numberOfHits, "NHits/I");
+
+    for (const auto& hit : reconstructedHits)
+    {
+        planeID = hit.planeID;
+        reconstructedPixX = hit.x;
+        reconstructedPixY = hit.y;
+        reconstructedTiming = hit.time;
+        numberOfHits = hit.nHit;
+
+        reconstructedTree.Fill();
+    }
+
+    int stripX;
+    int stripY;
+    double positionTiming;
+
+    TTree positionTree("PositionHits", "Position Hits");
+    positionTree.Branch("planeID", &planeID, "planeID/I");
+    positionTree.Branch("stripX", &stripX, "stripX/I");
+    positionTree.Branch("stripY", &stripY, "stripY/I");
+    positionTree.Branch("timing", &positionTiming, "timing/D");
+
+    for (const auto& hit : positionHits)
+    {
+        planeID = hit.planeID;
+        stripX = hit.x;
+        stripY = hit.y;
+        positionTiming = hit.time;
+
+        positionTree.Fill();
+    }
+
+    outfile.cd();
+    reconstructedTree.Write();
+    positionTree.Write();
+    outfile.Close();
 }
 void savePlot (std::string directoryPath, std::string runPath, double threshold, std::string saveName, TH1* hist, std::string histName)
 {
@@ -453,11 +629,13 @@ std::vector<TrackEntry> GetVertex(AnaFlags cfg, int runNumber)
     }
 
     float vertexX_float, vertexY_float, vertexZ_float, globalTime_float;
+    int mcFlag=-1;
     // Connect branches
     trackChain->SetBranchAddress("trueVertexX", &vertexX_float);
     trackChain->SetBranchAddress("trueVertexY", &vertexY_float);
     trackChain->SetBranchAddress("trueVertexZ", &vertexZ_float);
     trackChain->SetBranchAddress("trueGlobalTime", &globalTime_float);
+    trackChain->SetBranchAddress("mcFlag", &mcFlag);
     Long64_t nTrackEntries = trackChain->GetEntries();
     // For multiThreading I need to first time order the hits.
     for (Long64_t i = 0; i < nTrackEntries; i++) 
@@ -468,7 +646,8 @@ std::vector<TrackEntry> GetVertex(AnaFlags cfg, int runNumber)
         double vertexY = static_cast<double>(vertexY_float);
         double vertexZ = static_cast<double>(vertexZ_float);
         double globalTime = static_cast<double>(globalTime_float);
-        tracks.push_back({vertexX, vertexY, vertexZ, globalTime});
+        int mcFlagValue = static_cast<int>(mcFlag);
+        tracks.push_back({vertexX, vertexY, vertexZ, globalTime, mcFlagValue});
     }
     // sort by time
     std::sort(tracks.begin(), tracks.end(), [](const TrackEntry &a, const TrackEntry &b){return a.t < b.t;});
@@ -513,7 +692,7 @@ std::vector<FullTrackInfo> GetMatchedHits(AnaFlags cfg, double threshold, int ru
     std::vector<FullTrackInfo> output;
     double vertexX, vertexY, globalTrigger;
     double reconstructedTime;
-    int trackID, pixX, pixY, nHits, planeID;
+    int trackID, pixX, pixY, nHits, planeID, mcFlag;
     trackedTree->SetBranchAddress("planeID", &planeID);
     trackedTree->SetBranchAddress("trackID", &trackID);
     trackedTree->SetBranchAddress("vertexX", &vertexX);
@@ -524,12 +703,13 @@ std::vector<FullTrackInfo> GetMatchedHits(AnaFlags cfg, double threshold, int ru
     trackedTree->SetBranchAddress("DUTPixY", &pixY);  
     trackedTree->SetBranchAddress("DUTnHits", &nHits);
     trackedTree->SetBranchAddress("DUTLocalTime", &reconstructedTime);
+    trackedTree->SetBranchAddress("mcFlag", &mcFlag);
     Long64_t nTrackedEntries = trackedTree->GetEntries();
 
     for (int i = 0; i < nTrackedEntries; i++)
     {
         trackedTree->GetEntry(i);
-        output.push_back({planeID, trackID, vertexX, vertexY, globalTrigger, pixX, pixY, nHits, reconstructedTime});
+        output.push_back({planeID, trackID, vertexX, vertexY, globalTrigger, pixX, pixY, nHits, reconstructedTime, mcFlag});
     }
 
     return output;
@@ -550,18 +730,19 @@ std::vector<AnalysisHits> GetAnalysisHits(AnaFlags cfg, double threshold, int ru
     TTree *analysisTree = (TTree*) analysisFile->Get(Form("analyzedHits_planeZ%d",planeZ));
 
     double fX, fY, timing, correctedTiming;
-    int clSize, planeID;
+    int clSize, planeID, mcFlag;
     analysisTree->SetBranchAddress("planeID", &planeID);
     analysisTree->SetBranchAddress("analysisVertexX", &fX);
     analysisTree->SetBranchAddress("analysisVertexY", &fY);
     analysisTree->SetBranchAddress("clSize", &clSize);  
     analysisTree->SetBranchAddress("timing", &timing); 
     analysisTree->SetBranchAddress("correctedTiming", &correctedTiming);
+    analysisTree->SetBranchAddress("mcFlag", &mcFlag);
     Long64_t nAnalyzedEntries = analysisTree->GetEntries();
     for (int i =0; i< nAnalyzedEntries; i++)
     {
         analysisTree->GetEntry(i);
-        output.push_back({planeID, fX, fY, clSize, timing, correctedTiming});
+        output.push_back({planeID, fX, fY, clSize, timing, correctedTiming, mcFlag});
     }
 
     return output;
@@ -602,9 +783,19 @@ std::vector<PositionHits> GetPositionHits(AnaFlags cfg, int runNumber, std::stri
     std::string inputPath = cfg.inputPath+Form("_%04d/", runNumber);
     std::string inputSubPath = inputPath + saveName + "/";
     TFile *reconstructedFile = TFile::Open((inputSubPath + "Plane0ReconstructedHitsThr" + std::to_string(int(threshold)) + ".root").c_str(), "READ");
-
+    
     // Get Pos tree
     TTree *positionTree = (TTree*) reconstructedFile->Get("PositionHits");
+
+    if (!positionTree)
+    {
+        std::cout << "Warning: PositionHits tree not found in file " << std::endl;
+
+        reconstructedFile->Close();
+        output.push_back({-1, -1, -1, -1.0f});
+
+        return output;
+    }
 
     int planeID, stripX, stripY;
     double posTiming;
@@ -620,4 +811,44 @@ std::vector<PositionHits> GetPositionHits(AnaFlags cfg, int runNumber, std::stri
         output.push_back({planeID, stripX, stripY, static_cast<float>(posTiming)});
     }
     return output;
+}
+
+void FillReconstructedTrackTree(const std::vector<ReconstructedTrack>& reconstructedTracks, AnaFlags cfg , int runNumber, const std::string& saveName, double inputThreshold)
+{
+
+    std::string inputSubPath = cfg.inputPath+Form("_%04d/", runNumber) + saveName + "/";
+    TFile *outfile = new TFile((inputSubPath + "AnalysisCombinedThr" + std::to_string(int(inputThreshold)) + ".root").c_str(), "RECREATE");
+
+
+    // One tree containing tracks reconstructed from both planes.
+    TTree* trackTree = new TTree("ReconstructedTracks", "Two-plane reconstructed tracks");
+
+    double interceptX;
+    double interceptY;
+    double slopeX;
+    double slopeY;
+
+    bool isBackground;
+    bool isSignal;
+
+    trackTree->Branch("interceptX", &interceptX, "interceptX/D");
+    trackTree->Branch("interceptY", &interceptY, "interceptY/D");
+    trackTree->Branch("slopeX", &slopeX, "slopeX/D");
+    trackTree->Branch("slopeY", &slopeY, "slopeY/D");
+    trackTree->Branch("isBackground", &isBackground, "isBackground/O");
+    trackTree->Branch("isSignal", &isSignal, "isSignal/O");
+
+    for (const auto& track : reconstructedTracks)
+    {
+        interceptX = track.x0;
+        interceptY = track.y0;
+        slopeX = track.mx;
+        slopeY = track.my;
+        isBackground = track.isBck;
+        isSignal = track.isSig;
+        trackTree->Fill();
+    }
+
+    outfile->cd();
+    trackTree->Write();
 }

@@ -274,7 +274,7 @@ G4VPhysicalVolume *DetectorConstruction::Construct()
                                 false, 0, true);
         }
 
-        if (m_flag->largeScaleFlag == "EPICAL")
+        if (m_flag->largeScaleFlag == "EPICAL_1x1")
         {
             G4Box *tungstenPlate = new G4Box("tungstenPlate", 1.86368 *cm / 2, 1.86368 *cm / 2, 3 *mm / 2);
             G4LogicalVolume *logicalTungsten = new G4LogicalVolume(tungstenPlate, absorberMat, "logicalTungsten");
@@ -288,7 +288,61 @@ G4VPhysicalVolume *DetectorConstruction::Construct()
             new G4PVPlacement(0, G4ThreeVector(0 *cm, 0 *cm, 1.82328 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
             new G4PVPlacement(0, G4ThreeVector(0 *cm, 0 *cm, 2.2791 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
             new G4PVPlacement(0, G4ThreeVector(0 *cm, 0 *cm, 2.73492 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0 *cm, 0 *cm, 3.19074 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0 *cm, 0 *cm, 3.64656 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0 *cm, 0 *cm, 4.10238 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0 *cm, 0 *cm, 4.5582 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0 *cm, 0 *cm, 5.01402 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0 *cm, 0 *cm, 5.46984 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0 *cm, 0 *cm, 5.92466 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
         }
+
+        if (m_flag->largeScaleFlag == "EPICAL_2x2")
+        {
+            G4Box *tungstenPlate = new G4Box("tungstenPlate", 1.86368 *cm , 1.86368 *cm , 3 *mm / 2);
+            G4LogicalVolume *logicalTungsten = new G4LogicalVolume(tungstenPlate, absorberMat, "logicalTungsten");
+            G4VisAttributes *tungstenVisAtt = new G4VisAttributes(G4Color(0.9, 0.4, 0.0, 0.6));
+            tungstenVisAtt->SetForceSolid(true);
+            logicalTungsten->SetVisAttributes(tungstenVisAtt);
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 0 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 0.45582 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 0.91164 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps);
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 1.36746 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 1.82328 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 2.2791 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 2.73492 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 3.19074 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 3.64656 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 4.10238 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 4.5582 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 5.01402 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 5.46984 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 5.92466 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+        }
+
+        if (m_flag->largeScaleFlag == "EPICAL_3x3")
+        {
+            G4Box *tungstenPlate = new G4Box("tungstenPlate", 2.79552 *cm , 2.79552 *cm , 3 *mm / 2);
+            G4LogicalVolume *logicalTungsten = new G4LogicalVolume(tungstenPlate, absorberMat, "logicalTungsten");
+            G4VisAttributes *tungstenVisAtt = new G4VisAttributes(G4Color(0.9, 0.4, 0.0, 0.6));
+            tungstenVisAtt->SetForceSolid(true);
+            logicalTungsten->SetVisAttributes(tungstenVisAtt);
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 0 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 0.45582 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 0.91164 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps);
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 1.36746 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 1.82328 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 2.2791 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 2.73492 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 3.19074 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 3.64656 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 4.10238 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 4.5582 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 5.01402 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 5.46984 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 5.92466 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+        }
+
     }
 
     else if(m_flag->preDefinedGeometryFlag == "PCB")

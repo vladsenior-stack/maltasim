@@ -1,5 +1,21 @@
 /run/initialize
 
+# White viewport
+/vis/viewer/set/background white
+
+# Ensure annotations remain visible
+/vis/viewer/set/defaultTextColour black
+
+
+
+# Teal primary electron and complete EM shower
+/vis/modeling/trajectories/create/drawByParticleID showerTeal
+/vis/modeling/trajectories/showerTeal/setRGBA e-    0.00 0.35 0.45 1.00
+/vis/modeling/trajectories/showerTeal/setRGBA pi+    0.00 1. 1. 1.00
+/vis/modeling/trajectories/showerTeal/setRGBA e+    0.00 0.35 0.45 1.00
+/vis/modeling/trajectories/showerTeal/setRGBA gamma 0.00 0.35 0.45 1.00
+/vis/modeling/trajectories/select showerTeal
+
 /vis/open OGLSQt 600x600-0+0
 
 /vis/viewer/set/viewpointVector 1 1 1

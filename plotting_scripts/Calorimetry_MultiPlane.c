@@ -12,12 +12,12 @@ void Calorimetry_MultiPlane()
     gROOT->SetStyle("ATLAS");
     gROOT->SetBatch(kTRUE);
     
-    std::vector<int> runNumbers = {218};
+    std::vector<int> runNumbers = {302,301,300,299,298,297,296,295,294,293};
     std::vector<int> thrVector = {200};
 
     double radLength = 0.86;
 
-    std::vector<std::string> runFiles = { "Test"};
+    std::vector<std::string> runFiles = { "MALTA3"};
     std::vector<std::string> labels = {""};
 
     std::vector<int> vcolor = {kBlack, kRed, kGreen, kBlue, kMagenta, kYellow, kGray};

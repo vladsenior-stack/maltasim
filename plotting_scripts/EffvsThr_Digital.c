@@ -10,14 +10,14 @@ void EffvsThr_Digital()
 
     gStyle->SetCanvasPreferGL(kTRUE);
     gROOT->SetStyle("ATLAS");
-    //174 //112  // 70 // 181
+    //174 //112  // 70 // 181 //236  // 237 - pix bar scan mu
     //std::vector<int> runNumbers= {171,172,173,174,175}; // Pix Barrel
     //std::vector<int> runNumbers = {187,188,189,190}; // Strip Barrel
     //std::vector<int> runNumbers = {180,181,182,183}; // Pix EndCap
     //std::vector<int> runNumbers = {191,192}; // Strip Endcap
     //std::vector<int> runNumbers = {186}; // Revised Pix Barrel
 
-    std::vector<int> runNumbers = {187};
+    std::vector<int> runNumbers = {112};
 
     //std::vector<std::string> runFiles = { "wordSpacingScan0ns", "wordSpacingScan0.5ns", "wordSpacingScan1ns","wordSpacingScan1.6ns"};
     //std::vector<std::string> labels = {"No Merging", "0.5 ns merging", "1.0 ns merging", "1.6 ns merging"};
@@ -45,10 +45,11 @@ void EffvsThr_Digital()
     //std::vector<std::string> runFiles = {"MERGETrack", "FIFOTrack"};
     //std::vector<std::string> labels = {"MALTA2", "MALTA3"};
 
-    //std::vector<std::string> runFiles = {"Veto10ns", "Veto8ns", "Veto7ns", "Veto6ns"};
-    //std::vector<std::string> labels = {"100MHz beam rate", "125MHz beam rate", "142MHz beam rate", "166MHz beam rate"};
+    std::vector<std::string> runFiles = {"Veto10ns", "Veto8ns", "Veto7ns", "Veto6ns"};
+    std::vector<std::string> labels = {"100MHz beam rate", "125MHz beam rate", "142MHz beam rate", "166MHz beam rate"};
+    //std::vector<std::string> labels = {"28.8 MHz/cm^{2} rate", "36.0 MHz/cm^{2} rate", "40.8 MHz/cm^{2} rate", "47.8 MHz/cm^{2} rate"};
 
-    /////////// Systematic MALTA3 study Run 174
+    /////////// Systematic MALTA3 study Run 174 OR 236
 
     //std::vector<std::string> runFiles = {"Nominal", "SlowDelay2ns"};
     //std::vector<std::string> labels = {"Slow Delay = 0.5ns", "Slow Delay = 2ns"};
@@ -71,8 +72,8 @@ void EffvsThr_Digital()
     //std::vector<std::string> labels = {"SRAM Depth 4", "SRAM Depth 2", "SRAM Depth 1"};
     //std::vector<std::string> runFiles = {"Nominal", "FIFOs64", "FIFOs16", "FIFOs8", "FIFOs2"};
     //std::vector<std::string> labels = {"FIFO Size 128", "FIFO Size 64", "FIFO Size 16", "FIFO Size 8", "FIFO Size 2"};
-    std::vector<std::string> runFiles = {"Nominal", "FIFOf12.5", "FIFOf25", "FIFOf50"};
-    std::vector<std::string> labels = {"FIFO frequency 160 MHz", "FIFO frequency 80 MHz", "FIFO frequency 40 MHz", "FIFO frequency 20 MHz"};
+    //std::vector<std::string> runFiles = {"Nominal", "FIFOf12.5", "FIFOf25", "FIFOf50"};
+    //std::vector<std::string> labels = {"FIFO frequency 160 MHz", "FIFO frequency 80 MHz", "FIFO frequency 40 MHz", "FIFO frequency 20 MHz"};
 
     //std::vector<std::string> runFiles = {"Nominal", "FIFOf3.125", "FIFO1.5"};
 
@@ -80,14 +81,17 @@ void EffvsThr_Digital()
 
     //std::vector<std::string> runFiles = {"NEWRO2x8", "NEWRO8x2"};
     //std::vector<std::string> labels = {"RO2x8","RO8x2"};
+    //std::vector<std::string> runFiles = {"MALTA2", "MALTA3"};
+    //std::vector<std::string> labels = {"MALTA2", "MALTA3"};
+
 
 
     std::vector<int> vcolor = {kBlack, kMagenta +2, kRed, kAzure -3, kGreen +3};
-    std::vector<int> vmarkerStyle = {20, 23, 21, 23, 21};
+    std::vector<int> vmarkerStyle = {20, 23, 21, 22, 21};
 
     //std::vector<std::string> labels = {"Perfect matching", "Real matching", "Slow matching"};
 
-    TCanvas *c1 = new TCanvas("c1","Efficiency vs Threshold",800,800);
+    TCanvas *c1 = new TCanvas("c1","Efficiency vs Threshold",1000,800);
     TCanvas *c2 = new TCanvas("c2","Error Rate vs Config",800,800);
     TCanvas *c3 = new TCanvas("c3","Relative Inefficiency vs Config",800,800);
     //c1->SetRightMargin(0.15);
@@ -95,7 +99,7 @@ void EffvsThr_Digital()
     c1->SetTopMargin(0.10);
     //c1->SetBottomMargin(0.12);
     c1->cd();
-    TLegend *leg1 = new TLegend(0.53,0.19,0.83,0.47);
+    TLegend *leg1 = new TLegend(0.52,0.18,0.82,0.45);
     leg1->SetTextSize(0.04);
     leg1->SetBorderSize(0);
 
@@ -104,10 +108,10 @@ void EffvsThr_Digital()
     std::vector<double> verrRate{};
     std::vector<double> veta{};
     double normErrRate{}, normEta{};
-
+    int aux = 0;
     for (const std::string &tag : runFiles) 
     {
-
+        aux++;
         for (const auto &runNumber : runNumbers)
         {
             std::cout << tag << "; " << runNumber << std::endl;
@@ -126,6 +130,10 @@ void EffvsThr_Digital()
             TTree* sortedSummary = simValues.tree;
             int numValidEntries = simValues.num;
             std::cout << numValidEntries << std::endl;
+            for (int i=0;i<vThr.size();i++)
+            {
+                std::cout << vThr[i] << std::endl;
+            }
             /*
             // Get the error rate directly from the histogramed data
             std::string path = Form("Plots/local_%04d/%s/histos.root", runNumber, tag.c_str());
@@ -155,13 +163,14 @@ void EffvsThr_Digital()
             gThrVSEff->SetTitle(";Threshold [e#lower[-2.2]{#scale[0.6]{- }}];Efficiency [%]");
             gThrVSEff->SetMarkerStyle(vmarkerStyle[colorIndex -1]);
             gThrVSEff->SetMarkerSize(2.);
-            gThrVSEff->SetLineWidth(5);
+            gThrVSEff->SetLineWidth(3);
             gThrVSEff->SetMarkerColor(vcolor[colorIndex - 1]); //colorIndex
             gThrVSEff->SetLineColor(vcolor[colorIndex - 1]);
             gThrVSEff->GetXaxis()->SetTitleOffset(1.2);
-            gThrVSEff->GetYaxis()->SetTitleOffset(1.7);
-            
-            leg1->AddEntry(gThrVSEff, labels[colorIndex-1].c_str(), "lp");
+            //gThrVSEff->GetXaxis()->SetLimits(0, 1150);
+            //gThrVSEff->GetYaxis()->SetTitleOffset(1.7);
+            gThrVSEff->GetYaxis()->SetTitleOffset(1.1);
+            leg1->AddEntry(gThrVSEff, labels[colorIndex-1].c_str(), "pl");           
             // Draw on same canvases
             //c1->cd();    
             std::cout << colorIndex << std::endl;
@@ -169,16 +178,16 @@ void EffvsThr_Digital()
             c1->cd();
             if (colorIndex == 1) 
             {
-                gThrVSEff->Draw("AP"); // first one draws axes
-                gThrVSEff->SetMinimum(99.);  // or some min
-                gThrVSEff->SetMaximum(100.);  // or some max
+                gThrVSEff->Draw("APL"); // first one draws axes
+                gThrVSEff->SetMinimum(70);  // or some min
+                gThrVSEff->SetMaximum(101);  // or some max
                 //gThrVSEff->SetMinimum(80);  // or some min
                 //gThrVSEff->SetMaximum(100.1);  // or some max
             }
             else 
             {
                 std::cout << "P SAME!"<< std::endl;
-                gThrVSEff->Draw("P SAME");
+                gThrVSEff->Draw("PL SAME");
                 std::cout << "Passed drawing" << std::endl;
             }
 
@@ -195,7 +204,7 @@ void EffvsThr_Digital()
         x.push_back(i);
     }
     TGraph* gErrRate = new TGraph (verrRate.size(), x.data(), verrRate.data());
-    gErrRate->Draw("APL");
+    gErrRate->Draw("AP");
     gErrRate->GetXaxis()->Set(verrRate.size(), -0.5, verrRate.size()-0.5);
     gErrRate->SetTitle(";Grouping; Relative Error Rate");
 
@@ -217,7 +226,7 @@ void EffvsThr_Digital()
         x2.push_back(i);
     }
     TGraph* gEta = new TGraph (veta.size(), x2.data(), veta.data());
-    gEta->Draw("APL");
+    gEta->Draw("AP");
     gEta->GetXaxis()->Set(veta.size(), -0.5, veta.size()-0.5);
     gEta->SetTitle(";Grouping; Relative Eff.");
 
@@ -240,8 +249,10 @@ void EffvsThr_Digital()
     TLatex *t = new TLatex();
     t->SetTextSize(0.049);
     t->SetNDC();
-    t->DrawLatex(0.25, 0.92, "#bf{MALTA3 Nominal Simulation}, 30#mum EPI");
+    //t->DrawLatex(0.25, 0.92, "#bf{MALTA2 Simulation}, 30#mum EPI");
+    t->DrawLatex(0.36, 0.92, "#bf{MALTA3 Simulation}, 30#mum EPI");
     c1->SaveAs("PublicPlots/EffThr_GroupParityV2.pdf");
+    c1->SaveAs("PublicPlots/EffThr_GroupParityV2.png");
     c1->SaveAs("PublicPlots/EffThr_GroupParityV2.C");
 
 }

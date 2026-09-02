@@ -28,6 +28,7 @@ struct AnaFlags
     double distCut = 0.;
     double timeCut = 0.;
     bool trkUnc = false;
+    bool fake_rate = false;
     std::string clPos = "";
     bool verboseDigital = false;
     bool verboseTracking = false;
@@ -65,6 +66,10 @@ struct AnaFlags
     double Analysis_YCenter = 0.;
     double Analysis_XWidth = 0.;
     double Analysis_YWidth = 0.;
+    std::string caloConfig = "";
+    double calop0Guess = 0.;
+    double calop1Guess = 0.;
+    double calop2Guess = 0.;
 
 };
 

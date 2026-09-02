@@ -45,15 +45,26 @@ std::pair<std::vector<FullTrackInfo>, std::vector<Residual>> MatchHits(std::vect
             Vec3 pixelPosition = PixelPositionReconstruction(DUTPixX, DUTPixY, detCfg);
             Vec3 trackPlaneIntercept = IntersectTrackPlane(vertex, detCfg, geoMaps[filePlane]);
             auto rotTransPixelPositions = ApplyGeometry3D(pixelPosition, geoMaps[filePlane]);
-            double rx = rotTransPixelPositions.x - trackPlaneIntercept.x;
-            double ry = rotTransPixelPositions.y - trackPlaneIntercept.y;
+            //double rx = rotTransPixelPositions.x - trackPlaneIntercept.x;
+            //double ry = rotTransPixelPositions.y - trackPlaneIntercept.y;
+
+            // After computing both positions in global space:
+            double gx = rotTransPixelPositions.x - trackPlaneIntercept.x;
+            double gy = rotTransPixelPositions.y - trackPlaneIntercept.y;
+            double gz = rotTransPixelPositions.z - trackPlaneIntercept.z;
             
+            auto g = geoMaps[filePlane];
+            BuildRotationMatrix(g);
+            // Project onto local plane axes (rows of R are the local axes in global coords)
+            double rx = g.R[0][0]*gx + g.R[1][0]*gy + g.R[2][0]*gz;  // local X
+            double ry = g.R[0][1]*gx + g.R[1][1]*gy + g.R[2][1]*gz;  // local Y
+
             ResOut.push_back({rx, ry});
 
             if(rx*rx + ry*ry <= (cfg.distCut/1000)*(cfg.distCut/1000))
             {
                 DUTnHits++;
-                TrackOut.push_back({filePlane, i, vertex.x, vertex.y, track.t, DUTPixX, DUTPixY, DUTnHits, DUTLocalTime});
+                TrackOut.push_back({filePlane, i, vertex.x, vertex.y, track.t, DUTPixX, DUTPixY, DUTnHits, DUTLocalTime,track.mcFlag});
                 foundHit = true;
             }
             j++;
@@ -64,7 +75,7 @@ std::pair<std::vector<FullTrackInfo>, std::vector<Residual>> MatchHits(std::vect
             DUTPixX = -1;
             DUTPixY = -1;
             DUTLocalTime = -1;
-            TrackOut.push_back({filePlane, i, vertex.x, vertex.y, track.t, DUTPixX, DUTPixY, DUTnHits, DUTLocalTime});
+            TrackOut.push_back({filePlane, i, vertex.x, vertex.y, track.t, DUTPixX, DUTPixY, DUTnHits, DUTLocalTime,track.mcFlag});
         }
     }
     return {TrackOut, ResOut};
@@ -84,7 +95,7 @@ Vec3 IntersectTrackPlane(const Vec3& V,  const DetectorConfig& cfg, Offset& g)
 {
     // plane point
     BuildRotationMatrix(g);
-    Vec3 P0 = { g.x, g.y, g.z };
+    Vec3 P0 = { g.x, g.y, g.z};
     Vec3 D =  {cfg.momX, cfg.momY, cfg.momZ};
 
 
@@ -101,7 +112,7 @@ Vec3 IntersectTrackPlane(const Vec3& V,  const DetectorConfig& cfg, Offset& g)
     {
         return V;
     }
-
+    
     Vec3 P0_minus_V = {P0.x - V.x, P0.y - V.y, P0.z - V.z};
 
     double t = dot(P0_minus_V, n) / denom;
@@ -115,7 +126,17 @@ Vec3 IntersectTrackPlane(const Vec3& V,  const DetectorConfig& cfg, Offset& g)
     //std::cout << "X: " << X.x << "; Y: " << X.y << "; Z: " << X.z << std::endl;
 
 
-    return X;
+    //return X;
+    
+
+
+    Vec3 X_minus_P0 = {X.x - P0.x, X.y - P0.y, X.z - P0.z};
+    Vec3 Xlocal;
+    Xlocal.x = g.R[0][0]*X_minus_P0.x + g.R[1][0]*X_minus_P0.y + g.R[2][0]*X_minus_P0.z;
+    Xlocal.y = g.R[0][1]*X_minus_P0.x + g.R[1][1]*X_minus_P0.y + g.R[2][1]*X_minus_P0.z;
+    Xlocal.z = g.R[0][2]*X_minus_P0.x + g.R[1][2]*X_minus_P0.y + g.R[2][2]*X_minus_P0.z;
+
+    return Xlocal;
 }
 std::pair<double,double> GetSpecificPlaneOffset(int plane, std::string geometry)
 {
@@ -138,14 +159,14 @@ double dot(const Vec3& a, const Vec3& b)
 }
 void BuildRotationMatrix(Offset& g)
 {
-    double cx = std::cos(g.xrot);
-    double sx = std::sin(g.xrot);
+    double cx = std::cos(g.xrot * M_PI / 180.);
+    double sx = std::sin(g.xrot * M_PI / 180.);
 
-    double cy = std::cos(g.yrot);
-    double sy = std::sin(g.yrot);
+    double cy = std::cos(g.yrot * M_PI / 180.);
+    double sy = std::sin(g.yrot * M_PI / 180.);
 
-    double cz = std::cos(g.zrot);
-    double sz = std::sin(g.zrot);
+    double cz = std::cos(g.zrot * M_PI / 180.);
+    double sz = std::sin(g.zrot * M_PI / 180.);
 
     // R = Rz * Ry * Rx  (standard tracking convention)
     //TODO: Double check

@@ -40,3 +40,5 @@ std::vector<__uint128_t> decodingMaskMSB(__uint128_t word, const std::vector<int
 std::vector<DecodedHit> decodedDigitalWord(__uint128_t word, AnaFlags cfg);
 std::vector<uint32_t> CompressWords(std::vector<uint32_t> vals, int targetWidth);
 ThresholdMap generateThrMap(double inputThreshold, int runNumber, std::string saveName, AnaFlags cfg, unsigned int seed);
+std::vector<MALTA3Word> MemorySynchronizeFull(const std::vector<MALTA3Word>& wordsAfterBus, AnaFlags cfg);
+std::vector<ProcessedHit> DecodeMALTA3FullHits(const std::vector<MALTA3Word>& wordsAfterFIFO, int planeID, AnaFlags cfg);
