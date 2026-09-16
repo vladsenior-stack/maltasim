@@ -38,7 +38,7 @@ make
 ## GEANT4 Usage
 ```bash
 cd build/
-source ../run_sim.sh local flag.cfg
+source ../run_sim.sh local flags_SP.cfg
 ```
 ## Basic Analysis Usage
 ```bash
@@ -156,7 +156,7 @@ The sensor volume is simulated as a monolithic Silicon block using the pre-defin
 - the dopants and geometry of surface or deep implants
 - any Si wafer post-processing procedure e.g. back metallization, conductive glue, etc.
 
-The solid volume is defined as a G4Box with customizable values. Default values are implemented in the sample configs/flags.cfg file.
+The solid volume is defined as a G4Box with customizable values. Default values are implemented in the sample configs/flags_SP.cfg file.
 
 Currently 7 MALTA planes are implemted where the z positions were taken from the .toml MALTA analysis files with the following planeID naming:
     - DUT (center) planeID 0
@@ -411,7 +411,7 @@ The plots are just displayed but not saved. Manually saving required. If no X se
 Root macro that takes as input E-TCT data as analog waveforms. Outputs pixel charge collection distributions.
 
 # Config files. configs/
-The user is encouraged to create their own configuration file as desired. The simulation (e.g. flags.cfg) and analysis (e.g. analysis_flags.cfg) flags can be easily passed via the argument line. If a foreign local installation of the package is desired, additional path configuration might be needed. The default ALMA9 path configuration is implemented via config.sh. Customized examples of local path sourcing can be seen in the config_vlad.sh and config_lucian.sh. A manual pointing towards the GEANT4, ROOT and any other non intialized libraries is needed for other local implementations. The passing of the correct config file is explained in the run_files section. 
+The user is encouraged to create their own configuration file as desired. The simulation (e.g. flags_SP.cfg) and analysis (e.g. analysis_flags.cfg) flags can be easily passed via the argument line. If a foreign local installation of the package is desired, additional path configuration might be needed. The default ALMA9 path configuration is implemented via config.sh. Customized examples of local path sourcing can be seen in the config_vlad.sh and config_lucian.sh. A manual pointing towards the GEANT4, ROOT and any other non intialized libraries is needed for other local implementations. The passing of the correct config file is explained in the run_files section. 
 
 ## geometry file
 
@@ -496,7 +496,7 @@ MultiPlane allignment files. These flags need to be correctly configured in the 
     -modules = 1
     -geoFile = geo_X1Y1Z1.csv
 
-## flags.cfg
+## flags_SP.cfg
 
 Geometry flag used for switching between the MALTA geometry implementation, the PCB geometry implementation and the MULTIMALTA scalable implementation. The geoFile flag imports the position and orientation of all sensitive MALTA sensors. The largeScaleFlag is an additional flag that allows for the implementation of passive material in conjuction with the MULTIMALTA multiple planes implementation.
 

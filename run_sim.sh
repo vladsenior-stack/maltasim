@@ -15,7 +15,7 @@ if [[ "$RUN_MODE" == "local" ]]; then
     if [ -n "$FLAG" ]; then
         source run_script_local.sh $FLAG
     else
-        source run_script_local.sh flags.cfg
+        source run_script_local.sh flags_SP.cfg
     fi
 
 elif [[ "$RUN_MODE" == "naf" ]]; then
