@@ -67,13 +67,13 @@ G4bool SensitiveDetector::ProcessHits(G4Step *aStep, G4TouchableHistory *)
     const std::array<std::array<std::array<int, 2>, 4>, 4> deltaTable = 
     {{
         // flag = 0b00
-        {{{-1, -1}, {0, -1}, {-1, 0}, {0, 0}}},
+        {{{-1, -1}, {-1, 0}, {0, -1}, {0, 0}}},
         // flag = 0b01
-        {{{ 0, -1}, {1, -1}, { 0, 0}, {1, 0}}},
+        {{{ 0, -1}, { 0, 0}, {1, -1}, {1, 0}}},
         // flag = 0b10
-        {{{-1,  0}, {0,  0}, {-1, 1}, {0, 1}}},
+        {{{-1,  0}, {-1, 1}, {0,  0}, {0, 1}}},
         // flag = 0b11
-        {{{ 0,  0}, {0,  1}, { 1, 0}, {1, 1}}}  // 0, -1 -> 1, 0 
+        {{{ 0,  0}, {0,  1}, { 1, 0}, {1, 1}}}
     }};
 
     G4String planeName = preStepPoint->GetTouchableHandle()->GetVolume()->GetName();
@@ -149,33 +149,25 @@ G4bool SensitiveDetector::ProcessHits(G4Step *aStep, G4TouchableHistory *)
     
     if(pixX == 0 && ((quadrantFlag & 0x1) == 0 ))
     {
-        //effAn[1]+=effAn[0];
         effAn[0] = 0;
-        //effAn[3]+=effAn[2];
-        effAn[2] = 0;
+        effAn[1] = 0;
     }
 
     if(pixX == 511 && (quadrantFlag & 0x1) )
     {
-        //effAn[0]+=effAn[1];
-        effAn[1] = 0;
-        //effAn[2]+=effAn[3];
+        effAn[2] = 0;
         effAn[3] = 0;
     }
 
     if(pixY == 0 && ( (quadrantFlag & (1 << 1)) == 0) )
     {
-        //effAn[2]+=effAn[0];
         effAn[0] = 0;
-        //effAn[3]+=effAn[1];
-        effAn[1] = 0;
+        effAn[2] = 0;
     }
 
     if(pixY == 511 && (quadrantFlag & (1 << 1)) )
     {
-        //effAn[0]+=effAn[2];
-        effAn[2] = 0;
-        //effAn[1]+=effAn[3];
+        effAn[1] = 0;
         effAn[3] = 0;
     }
     
@@ -202,10 +194,11 @@ G4bool SensitiveDetector::ProcessHits(G4Step *aStep, G4TouchableHistory *)
         G4cout << "InPixPos: " << InPixPos[0]/um << ", " << InPixPos[1]/um << " --> En: " << energy << " of 4 pixels: " << effAn[0] << " " << effAn[1] << " " << effAn[2] << " " << effAn[3] << " " << G4endl;
         G4cout << "Pix coordinate: " << pixX << ";" << pixY << G4endl;
         G4cout << "Initial Pixel position: " << posPixel.x() << " ; "<< posPixel.y() << G4endl;
-        G4cout << "Cluster pixel positions: "<< G4endl << pixelCluster[0][0] << "," << pixelCluster[0][1] << " ; " << G4endl 
-                                            << pixelCluster[1][0] << "," << pixelCluster[1][1] << " ; " << G4endl 
-                                            << pixelCluster[2][0] << "," << pixelCluster[2][1] << " ; " << G4endl 
-                                            << pixelCluster[3][0] << "," << pixelCluster[3][1] << "  " << G4endl ;
+        G4cout << "Cluster pixel positions: "<< G4endl 
+                                            << "(" << pixelCluster[0][0] << "," << pixelCluster[0][1] << ") " << effAn[0] << G4endl 
+                                            << "(" << pixelCluster[1][0] << "," << pixelCluster[1][1] << ") " << effAn[1] << G4endl 
+                                            << "(" << pixelCluster[2][0] << "," << pixelCluster[2][1] << ") " << effAn[2] << G4endl 
+                                            << "(" << pixelCluster[3][0] << "," << pixelCluster[3][1] << ") " << effAn[3] << G4endl ;
     }
 
     const float epsilon = 3.66; // electron-hole pair creaton energy = (3.66 +- 0.03) eV
