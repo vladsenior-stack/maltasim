@@ -1,4 +1,3 @@
-
 #pragma once
 #include <utility>
 #include <iostream>
@@ -9,12 +8,15 @@
 #include <sys/types.h>
 #include <chrono>
 #include "DigitalProcessing.hh"
+#include "Tracking.hh"
 
-void MALTAClustering(double threshold = 100, int runNumber = 2, std::string saveName = "Test");
 
-struct hitCandidate
+void MALTATracking(double threshold = 200, int runNumber = 102, std::string saveName = "Test");
+
+struct hitCluster
 {
     int pixX;
     int pixY;
-    double timing;
+    int clSize;
+    double hitTiming;
 };

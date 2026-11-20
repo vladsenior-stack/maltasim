@@ -21,6 +21,8 @@ struct SimFlags
     double x0 = 0.;
     double n = 0.;
     double t0 = 0.;
+    double scintillatorJitter = 0.;
+    double samplingJitter = 0.;
     int groupSize = 0;
     int groupSizeX = 0;
     int groupSizeY = 0;
@@ -39,11 +41,32 @@ struct SimFlags
     bool verboseTracking = false;
     bool verboseClustering = false;
     bool verboseAnalysis = false;
-
     double trackOffsetX = 0.;
     double trackOffsetY = 0.;
-
     double veto = 0.;
+    double slowcontrolDelay = 0.;
+    double busMergingThreshold = 0.;
+    double SRAMFrequency = 0.;
+    int sramDepth = 0;
+    double FIFOFrequency = 0.;
+    int FIFOSize = 0;
+    bool boolHWC = false;
+    int sectorSize = 0;
+    int wordSize = 0;
+    double fifoFrequency = 0.;
+    double fifoSize = 0.;
+    std::string prioAlgo = "";
+    int fifoMultiplicity = 0;
+    //int nPlanes = 0;
+    int nPlanes_100 = 0;
+    int nPlanes_10 = 0;
+    int nPlanes_1 = 0;
+    std::string localPath = "";
+    std::string inputPath = "";
+    std::string fileName = "";
+    std::string MCTrueTree = "TruthVertex";
+    std::string geometry = "";
+
 };
 
 void LoadAnalysisFlagsFromFile(const std::string& filename, SimFlags& flags)
@@ -73,6 +96,8 @@ void LoadAnalysisFlagsFromFile(const std::string& filename, SimFlags& flags)
         else if (key == "x0") flags.x0 = std::stod(value);
         else if (key == "n") flags.n = std::stod(value);
         else if (key == "t0") flags.t0 = std::stod(value);
+        else if (key == "scintillatorJitter") flags.scintillatorJitter = std::stod(value);
+        else if (key == "samplingJitter") flags.samplingJitter = std::stod(value);        
         else if (key == "groupSize") flags.groupSize = std::stoi(value);
         else if (key == "groupSizeX") flags.groupSizeX = std::stoi(value);
         else if (key == "groupSizeY") flags.groupSizeY = std::stoi(value);
@@ -94,7 +119,27 @@ void LoadAnalysisFlagsFromFile(const std::string& filename, SimFlags& flags)
         else if (key == "trackOffsetX") flags.trackOffsetX = std::stod(value);
         else if (key == "trackOffsetY") flags.trackOffsetY = std::stod(value);
         else if (key == "veto") flags.veto = std::stod(value);
-
-        //std::cout << "Loaded flag: " << key << " = " << value << std::endl;
+        else if (key == "fifoFrequency") flags.fifoFrequency = std::stod(value);
+        else if (key == "fifoSize") flags.fifoSize = std::stod(value);
+        else if (key == "boolHWC") flags.boolHWC   = (value == "true");
+        else if (key == "sectorSize") flags.sectorSize = std::stoi(value);
+        else if (key == "wordSize") flags.wordSize = std::stoi(value);
+        else if (key == "fifoMultiplicity") flags.fifoMultiplicity = std::stoi(value);
+        else if (key == "nPlanes_100") flags.nPlanes_100 = std::stoi(value);
+        else if (key == "nPlanes_10") flags.nPlanes_10 = std::stoi(value);
+        else if (key == "nPlanes_1") flags.nPlanes_1 = std::stoi(value);
+        else if (key == "localPath") flags.localPath = value;
+        else if (key == "inputPath") flags.inputPath = value;
+        else if (key == "fileName") flags.fileName = value;
+        else if (key == "MCTrueTree") flags.MCTrueTree = value;
+        else if (key == "geometry") flags.geometry = value;
+        else if (key == "slowcontrolDelay") flags.slowcontrolDelay = std::stod(value);
+        else if (key == "busMergingThreshold") flags.busMergingThreshold = std::stod(value);
+        else if (key == "SRAMFrequency") flags.SRAMFrequency = std::stod(value);
+        else if (key == "sramDepth") flags.sramDepth = std::stoi(value);
+        else if (key == "FIFOFrequency") flags.FIFOFrequency = std::stod(value);
+        else if (key == "FIFOSize") flags.fifoSize = std::stoi(value);
+        else if (key == "prioAlgo") flags.prioAlgo = value;
+        //std::cout << "Loaded flag: " << key << " = " << value << std::endl;   
     }
 }

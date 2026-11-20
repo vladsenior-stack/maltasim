@@ -1,0 +1,40 @@
+#pragma once
+#include "DigitalProcessing_multiPlane.hh"
+#include "Tracking_multiPlane.hh"
+#include <string>
+#include <vector>
+
+struct Hit
+{
+    int x;
+    int y;
+    double t;
+};
+struct Cluster
+{
+    int clSize;
+    double x;
+    double y;
+};
+struct ClusterState
+{
+    std::vector<Hit>  cluster;
+    double            currentX{};
+    double            currentY{};
+    int               currentPlaneID{-1};
+    int               currentTrackID{-1};
+    int               currentPixY{-1};
+    int               currentMCFlag{-1};  
+};
+struct ClusteredHit
+{
+    int planeID;
+    double x;
+    double y;
+    int clSize;
+    double timing;
+    double corrTiming;
+    int mcFlag;
+};
+
+void Clustering_multiPlane(double threshold, int runNumber, std::string saveName = "default");

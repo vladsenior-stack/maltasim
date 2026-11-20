@@ -28,6 +28,9 @@ void DigitalProcessing(double inputThreshold, int runNumber, std::string saveNam
     int dColLeng   = analysisFlags->dColLeng;
     int numThreads = analysisFlags->numThreads; 
     double wordSpacing = analysisFlags->wordSpacing;
+    double scintillatorJitter = analysisFlags->scintillatorJitter;
+    double samplingJitter = analysisFlags->samplingJitter;
+
 
     //std::cout << groupSize << " ; " << groupSizeX << " ; " << groupSizeY << " ; " << groupLeng << std::endl;
     
@@ -36,8 +39,9 @@ void DigitalProcessing(double inputThreshold, int runNumber, std::string saveNam
     ////////// Function can be used for custom analysis paths
     //std::string localPath = getVarFromConfig();
     //////////////////////////////////////////////////////////
-    std::string localPath = "./";
-    std::string inputPath = localPath +  Form("Results/local_%04d/", runNumber);
+    std::string localPath = analysisFlags->localPath;
+    std::string inputPath = analysisFlags->inputPath+Form("_%04d/", runNumber);
+
     std::string directoryPath = localPath + "Plots/";
     std::string runPath = Form("local_%04d/", runNumber);
 
@@ -45,20 +49,26 @@ void DigitalProcessing(double inputThreshold, int runNumber, std::string saveNam
     std::cout << inputPath << std::endl;
     // Extract raw data
     TChain *chainPixel = new TChain("RawPixelHits");
+    std::string fileName = analysisFlags->fileName;
     for (int t = 0; t <= numThreads - 1; ++t) 
     {
-        chainPixel->Add(Form("%soutput0_t%d.root", inputPath.c_str() , t));
+        chainPixel->Add(Form("%s%s_t%d.root", inputPath.c_str(), fileName.c_str(), t));
     }
-    double corrEnergy, timeWalkHit;
-    int rawEventID, planeID, iHit, pixX, pixY;
+    float corrEnergy_float, timeWalkHit_float; //MUST TODO Change me back to float
+    int rawEventID, planeID, pixX, pixY;
     chainPixel->SetBranchAddress("iEvent", &rawEventID);
     chainPixel->SetBranchAddress("iPlane", &planeID);
-    chainPixel->SetBranchAddress("iHit", &iHit);
     chainPixel->SetBranchAddress("PixX", &pixX);
     chainPixel->SetBranchAddress("PixY", &pixY);
-    chainPixel->SetBranchAddress("hitTime", &timeWalkHit); // TODO change var name
-    chainPixel->SetBranchAddress("hitEnergy", &corrEnergy); // TODO change var name
+    chainPixel->SetBranchAddress("hitTime", &timeWalkHit_float); // TODO change var name
+    chainPixel->SetBranchAddress("hitEnergy", &corrEnergy_float); // TODO change var name
     Long64_t nRawEntries = chainPixel->GetEntries();
+    // Cast to double for legacy compatibility
+
+
+
+
+    
 
     // Avoid O(n^2) nested loops via extra map 
     std::map<std::pair<int,std::pair<int, int>>, double> enMap; 
@@ -70,7 +80,7 @@ void DigitalProcessing(double inputThreshold, int runNumber, std::string saveNam
 
     // charge loss coefficient
     double chLoss = analysisFlags->chLoss;
-    corrEnergy *=chLoss;
+    corrEnergy_float *=static_cast<double>(chLoss);
 
     // Threshold smearing. Philosophy: randomly assign a fixed smearing per pixel and keep it. 
     //This should simulate the fabrication differences leading to pixel threshold changes.
@@ -82,55 +92,41 @@ void DigitalProcessing(double inputThreshold, int runNumber, std::string saveNam
     int pixYNum = 512;
     int groupRepetition = 32;
 
-    std::map<std::pair<int,int>, double> thresholdMap;
-    // Save the threshold 
-    TH1D *h1DThreshold =  new TH1D("h1DUTThreshold", "h1DThreshold", 100, inputThreshold - inputThreshold / 2,inputThreshold + inputThreshold / 2);
-    TH2D *h2DThreshold    = new TH2D("h2DUTThreshold", "h2DUTThreshold", 512, 0, 512, 512, 0, 512);
     TH2D *h2MissMerged    = new TH2D("h2MissMerged", "h2MissMerged", 512, 0, 512, 512, 0, 512);
+    // Generate threshold map
+    auto thresholdMap = generateThrMap(inputThreshold, pixXNum, pixYNum, groupRepetition, relativeThresholdSmearingCol, relativeThresholdSmearingMean, directoryPath, runPath, saveName);
+    
 
-    // - threshold distrubution should be the sum of N distrubutions, one every
-    // 32 columns, the width smaller than 5% each time, but the mean changes 3-5%.
-
-    // This is an example data input for data sim threshold dispersion validation
-    // Thr 967
-    //std::vector<double> vThrMeanData = {959.2, 1004.8, 986.9, 1003.7, 1030.1, 1037.2, 1002.7, 983.7, 938.2, 952.7, 976.5, 943.4, 960.7, 930.8, 884.3, 875.2};
-    // Thr 200
-    std::vector<double> vThrMeanData = {228.594,220.652,223.642,236.398,230.506,242.855,235.05,228.462,233.891,226.979,218.171,214.329,223.578,207.099,209.558,210.827};
-    for (int i = 0; i< pixXNum/groupRepetition; i++)
-    {
-        static std::mt19937 gen(std::random_device{}());
-        std::normal_distribution<> dist(1.0, relativeThresholdSmearingMean);
-        //double thresholdMean = inputThreshold * dist(gen);
-        //std::cout << thresholdMean << std::endl;
-        double thresholdMean = vThrMeanData[i];
-        for (int x = 0; x < pixXNum; x++)
-        {
-            for (int y = 0; y < pixYNum; y++)
-            {
-                if (x / groupRepetition == i)
-                {
-                    static std::mt19937 gen(std::random_device{}());
-                    std::normal_distribution<> dist(1.0, relativeThresholdSmearingCol);
-                    double thresholdCol = thresholdMean * dist(gen);
-                    thresholdMap[{x,y}] = thresholdCol;
-                    h1DThreshold->Fill(thresholdCol);
-                    h2DThreshold->Fill(x, y, thresholdCol);
-                }
-            }
-        }
-    }
-    savePlot(directoryPath, runPath, inputThreshold, saveName, h1DThreshold, "h1DThreshold");
-    savePlot(directoryPath, runPath, inputThreshold, saveName, h2DThreshold, "h2DThreshold");
-
+    // Create a TTree
+    TTree *mergedTree = new TTree("MergedHits", "Merged Hits");
+    // Variables for branches
+    int planeMerging, deltaX, deltaY;
+    bool groupMerging, parityMerging, dcMerging, passMerging, displacedMerging, hitLossMerging;
+    // Create branches
+    mergedTree->Branch("planeMerging", &planeMerging, "planeMerging/I");
+    mergedTree->Branch("deltaX", &deltaX, "deltaX/I");
+    mergedTree->Branch("deltaY", &deltaY, "deltaY/I");
+    mergedTree->Branch("groupMerging", &groupMerging);
+    mergedTree->Branch("dcMerging", &dcMerging);
+    mergedTree->Branch("parityMerging", &parityMerging);
+    mergedTree->Branch("passMerging", &passMerging);
+    mergedTree->Branch("displacedMerging", &displacedMerging);
+    mergedTree->Branch("hitLossMerging", &hitLossMerging);
+    
     // Iterate over each plane if needed
-    for (int i = 0; i< nPlanes; i++)
+    for (int planeI = 0; planeI< nPlanes; planeI++)
     {
+        enMap.clear();
+        timeMap.clear();
         // Sum up all hits in an event per pixel. This assumes all energy is collected instantly and 
         // timing cuts will be made only based on time walk and particle travel time.
         for (Long64_t j = 0; j < nRawEntries; j++)
         {
             chainPixel->GetEntry(j);
-            if (planeID != i) continue;
+            double corrEnergy = static_cast<double>(corrEnergy_float);
+            double timeWalkHit = static_cast<double>(timeWalkHit_float);
+            //std::cout <<  "Float: " << corrEnergy_float << "; Double: " << corrEnergy << std::endl;
+            if (planeID != planeI) continue;
             enMap[{rawEventID, {pixX, pixY}}] += corrEnergy;
             timeMap[{rawEventID, {pixX, pixY}}].push_back(timeWalkHit);
             eventIDHolder = rawEventID;
@@ -152,7 +148,7 @@ void DigitalProcessing(double inputThreshold, int runNumber, std::string saveNam
             int pixX = entry.first.second.first;
             int pixY = entry.first.second.second;
 
-            auto itThr       = thresholdMap.find({pixX, pixY});
+            auto itThr = thresholdMap.find({pixX, pixY});
             if (itThr == thresholdMap.end()) continue;
 
             double threshold = itThr->second;
@@ -166,7 +162,7 @@ void DigitalProcessing(double inputThreshold, int runNumber, std::string saveNam
             if(it == timeMap.end()) continue;
             // Row correction also of 7ns/ 512 rows + global GEANT4 timestamp
             //if(verbose) std::cout << "Event ID: " << eventID << "; pixX: " << pixX << ";pixY: " << pixY << "; corrEnergy: " << cenergy << "; timewalk: "<< timing << std::endl;
-            timing += *std::max_element(it->second.begin(), it->second.end()) + pixX * 0.0125; 
+            timing += *std::max_element(it->second.begin(), it->second.end()) + pixY * 0.0125; 
 
             sortedTimings.emplace_back(entry.first,timing);
         }
@@ -225,12 +221,16 @@ void DigitalProcessing(double inputThreshold, int runNumber, std::string saveNam
         // Now I have my words in their correct time buckets. Next is the merging logic.
 
         std::vector<std::pair<__uint128_t, double>> mergedWords;
+        std::cout << "THE NUMBER OF WORDS IN THIS RUN IS: " << digitizedWords.size() << std::endl;
+        int numMerg = 0;
+        double sizeMerg = 0;
         for (int i =0; i< digitizedWords.size(); i++)
         {
             // This was not initialized before leading to weird first word
             __uint128_t mergedWord = 0; 
-            std::vector<double> leadingTime;
+            std::vector<double> leadingTime{};
             int aux = 0;
+            int count = 0;
             for (auto [word, timing] : digitizedWords[i])
             {
                 if(verbose)std::cout << "Word: " << std::bitset<30>(word) << std::endl;
@@ -239,13 +239,134 @@ void DigitalProcessing(double inputThreshold, int runNumber, std::string saveNam
                 aux++;
 
                 // A merging has taken place. Debug information on merging.
-                if (aux == 2)
+                // Particular for 2x8 
+                /*
+                if (aux >= 2)
                 {   
                     // Check if the 14 least significant bits are the same. If not than a mismerging happened
                     if ( (mergedWord & 0x3FFF) != (word & 0x3FFF) )
                     {
                         std::vector< std::pair<std::pair<int,int>, int> > pixelPositions = decodedDigitalWord(mergedWord, groupSize, groupSizeX, groupSizeY, groupLeng, parityLeng, dColLeng);
+                        int hits = 0;
+                        deltaX = ((mergedWord & 0xFF) - (word & 0xFF)) * groupSizeY;
+                        deltaY = (((mergedWord >> (1 + 8)) & 0x1F) - ((word >> (1 + 8)) & 0x1F)) *groupSizeX *2 + (((mergedWord >> 8) & 0x1) - ((word >> 8) & 0x1)) *groupSizeX;
+                        //std::cout << "Merged: " << std::bitset<8>(mergedWord & 0xFF) << "; word: " << std::bitset<8>(word & 0xFF) << "; diff: " << std::bitset<8>((mergedWord & 0xFF) - (word & 0xFF)) << std::endl;
+                        //std::cout << "groupY: " << groupSizeY << "; deltaX: " << deltaX << "; groupX: " << groupSizeX << "; deltaY: " << deltaY << std::endl;
+                        planeMerging = planeI;
+                        if ( (mergedWord & 0xFF) != (word & 0xFF) )
+                        {
+                            dcMerging = 1;
+                        }
+                        else
+                        {
+                            dcMerging = 0;
+                        }
+                
+                        if ( ((mergedWord >> 8) & 0x1) != ((word >> 8) & 0x1) )
+                        {
+                            parityMerging = 1;
+                        }
+                        else
+                        {
+                            parityMerging = 0;
+                        }
+
+                        if ( ((mergedWord >> (1 + 8)) & 0x1F) != ((word >> (1 + 8)) & 0x1F) )
+                        {
+                            int n1 = (mergedWord >> (1 + 8)) & 0x1F;
+                            int n2 = (word >> (1 + 8)) & 0x1F;
+                            //std::cout << "bitwise: " << std::bitset<5>(n1) << "num: " << n1 << "bitwise: " << std::bitset<5>(n2) << "num: " << n2 << std::endl;
+
+                            groupMerging = 1;
+                        }
+                        else
+                        {
+                            groupMerging = 0;
+                        }
+                        if (aux != count + pixelPositions.size())
+                        {
+                            hitLossMerging = 1;
+                            displacedMerging = 0;
+                            // Make sure to not double count hit loss merging within multi 
+                            count++;
+                        }
+                        else
+                        {
+                            hitLossMerging = 0;
+                            displacedMerging = 1;
+                        }
+                        mergedTree->Fill();
+
+                        //std::cout << "Merged Word: " << std::bitset<30>(mergedWord) << " Word: " << std::bitset<30>(word) << " DX=" << deltaX << " DY=" << deltaY << " DCM=" 
+                        //          << dcMerging << " PM: " << parityMerging << " GM: " << groupMerging << " HL: " << hitLossMerging << " DP: " << displacedMerging << " hits=" << hits << " aux: " << aux <<" numW: " << digitizedWords[i].size() << std::endl; 
+                        hits++;
+
                         for (const auto& pos : pixelPositions) 
+                        {
+                            int reconstructedPixX = pos.first.first;
+                            int reconstructedPixY = pos.first.second;
+                            h2MissMerged->Fill(reconstructedPixX, reconstructedPixY, 1);
+                        }
+                        
+                    }
+                }
+                */
+               // Generalized version
+               if (aux >= 2)
+                {
+                    numMerg++;
+                    sizeMerg+=aux;
+                    if ( (mergedWord & 0x3FFF) != (word & 0x3FFF) )
+                    {
+                        // Build masks generically from field lengths
+                        __uint128_t DCOLUMN_MASK = (__uint128_t(1) << dColLeng)   - 1;
+                        __uint128_t PARITY_MASK  = (__uint128_t(1) << parityLeng) - 1;
+                        __uint128_t GROUP_MASK   = (__uint128_t(1) << groupLeng)  - 1;
+                        __uint128_t LOWER_MASK   = (__uint128_t(1) << (dColLeng + parityLeng + groupLeng)) - 1;
+
+                        // Field shift offsets (matching encodeWord)
+                        int parityShift = dColLeng;
+                        int groupShift  = dColLeng + parityLeng;
+
+                        // Extract fields from merged and current word
+                        __uint128_t mergedDCol   = (mergedWord)              & DCOLUMN_MASK;
+                        __uint128_t mergedParity = (mergedWord >> parityShift) & PARITY_MASK;
+                        __uint128_t mergedGroup  = (mergedWord >> groupShift)  & GROUP_MASK;
+
+                        __uint128_t wordDCol     = (word)                    & DCOLUMN_MASK;
+                        __uint128_t wordParity   = (word >> parityShift)     & PARITY_MASK;
+                        __uint128_t wordGroup    = (word >> groupShift)      & GROUP_MASK;
+
+                        // Compute pixel-space deltas using the same formulas as decodeWord
+                        deltaX = (static_cast<int>(mergedDCol)   - static_cast<int>(wordDCol))   * groupSizeY;
+                        deltaY = (static_cast<int>(mergedGroup)  - static_cast<int>(wordGroup))  * groupSizeX * 2
+                            + (static_cast<int>(mergedParity) - static_cast<int>(wordParity)) * groupSizeX;
+                        
+                        //std::cout << "groupY: " << groupSizeY << "; deltaX: " << deltaX << "; groupX: " << groupSizeX << "; deltaY: " << deltaY << std::endl;
+                        
+                        planeMerging = planeI;
+
+                        dcMerging     = (mergedDCol   != wordDCol)   ? 1 : 0;
+                        parityMerging = (mergedParity != wordParity) ? 1 : 0;
+                        groupMerging  = (mergedGroup  != wordGroup)  ? 1 : 0;
+
+                        std::vector<std::pair<std::pair<int,int>, int>> pixelPositions = 
+                            decodedDigitalWord(mergedWord, groupSize, groupSizeX, groupSizeY, groupLeng, parityLeng, dColLeng);
+
+                        if (aux != count + static_cast<int>(pixelPositions.size()))
+                        {
+                            hitLossMerging    = 1;
+                            displacedMerging  = 0;
+                            count++;
+                        }
+                        else
+                        {
+                            hitLossMerging   = 0;
+                            displacedMerging = 1;
+                        }
+                        mergedTree->Fill();
+
+                        for (const auto& pos : pixelPositions)
                         {
                             int reconstructedPixX = pos.first.first;
                             int reconstructedPixY = pos.first.second;
@@ -266,11 +387,12 @@ void DigitalProcessing(double inputThreshold, int runNumber, std::string saveNam
             leadingTime.clear();
         }
         savePlot(directoryPath, runPath, inputThreshold, saveName, h2MissMerged, "h2MissMerged");
-
+        std::cout << "Number of merging: " << numMerg << std::endl;
+        std::cout << "Average size of merging: " << sizeMerg / numMerg << std::endl;
         // Now I have merged words. Next step is decoding them back to position and time
         // However, first I need the infrastructure to save them in a root tree.
         mkdir((inputPath + saveName).c_str(), 0777);
-        TFile *outfile = new TFile((inputPath + saveName + "/Plane" + std::to_string(i) + "ReconstructedHitsThr" + std::to_string(int(inputThreshold)) + ".root").c_str(), "RECREATE");
+        TFile *outfile = new TFile((inputPath + saveName + "/Plane" + std::to_string(planeI) + "ReconstructedHitsThr" + std::to_string(int(inputThreshold)) + ".root").c_str(), "RECREATE");
 
         // Create a TTree
         TTree *recontructedTree = new TTree("ReconstructedHits", "Reconstructed Hits");
@@ -290,7 +412,10 @@ void DigitalProcessing(double inputThreshold, int runNumber, std::string saveNam
             for (const auto& pos : pixelPositions) 
             {
                 if(verbose) std::cout << "Decoded pixel position: (" << pos.first.first << ", " << pos.first.second << ")" << "; Timing: "<< std::setprecision(8) << timing << std::endl;
-                reconstructedTiming = timing; // + 100 adds a constant 100 ns delay in order to replicate the TB data 
+                ///// Add off-chip READOUT jitter
+                // Add in quadrature the un-correlated jitter
+                double totalJitter = std::sqrt(scintillatorJitter*scintillatorJitter + samplingJitter*samplingJitter);
+                reconstructedTiming = timing + totalJitter; // + 100 adds a constant 100 ns delay in order to replicate the TB data 
                 reconstructedPixX = pos.first.first;
                 reconstructedPixY = pos.first.second;
                 nHits = pos.second;
@@ -298,8 +423,9 @@ void DigitalProcessing(double inputThreshold, int runNumber, std::string saveNam
             }
         }
         recontructedTree->Write();
+        mergedTree->Write();
         outfile->Close();
-        std::cout << "Finishing up analyzing Plane" << i << std::endl;
+        std::cout << "Finishing up analyzing Plane" << planeI << std::endl;
     }
 
     auto end = std::chrono::high_resolution_clock::now();

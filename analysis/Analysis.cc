@@ -25,8 +25,8 @@ void Analysis(double threshold, int runNumber = 91, std::string saveName = "defa
     ////////// Function can be used for custom analysis paths
     //std::string localPath = getVarFromConfig();
     //////////////////////////////////////////////////////////
-    std::string localPath = "./";
-    std::string inputPath = localPath +  Form("Results/local_%04d/", runNumber) + saveName + "/";
+    std::string localPath = analysisFlags->localPath;
+    std::string inputPath = analysisFlags->inputPath+Form("_%04d/", runNumber)+ saveName + "/";
     // Quick hack for fast reanalysis:
     //std::string inputPath = localPath +  Form("Results/local_%04d/", runNumber) + "Final/";
 
@@ -37,20 +37,19 @@ void Analysis(double threshold, int runNumber = 91, std::string saveName = "defa
     TRandom3 rng(0);  // 0 = use machine clock for seed
     double trackunc_X = 4.6/1000.; // tracking uncertainty in X in unit mm
     double trackunc_Y = 4.6/1000.; // tracking uncertainty in X in unit mm
-    int nX = 2*16, nY = 2*16, nZ = 100;
+    int numPixlesX = 2;
+    int numPixlesY = 2;
+    int nX = numPixlesX*16, nY = numPixlesY*16, nZ = 100;
     //int nX = 10*16, nY = 10*16, nZ = 100;
     double pixelSizeX = 0.0364 , pixelSizeY = 0.0364; // in mm
 
     TFile *analysisFile = TFile::Open((inputPath + "analysisThr" + std::to_string(int(threshold)) + ".root").c_str(), "READ");
-
 
     // Get tree
     TTree *analysisTree = (TTree*) analysisFile->Get("analyzedHits");
 
     double fX, fY, timing;
     int clSize;
-    int numPixlesX = 2;
-    int numPixlesY = 2;
     analysisTree->SetBranchAddress("analysisVertexX", &fX);
     analysisTree->SetBranchAddress("analysisVertexY", &fY);
     analysisTree->SetBranchAddress("clSize", &clSize);  
@@ -68,8 +67,9 @@ void Analysis(double threshold, int runNumber = 91, std::string saveName = "defa
     TH2D *h2MissMergedInPixel= new TH2D("h2MissMergedInPixel", "h2MissMergedInPixel", nX, 0, 0, nY, numPixlesX, numPixlesY);
 
     // Projections
-    TH1D *h1PASSInPixelXProj = new TH1D("h1PASSInPixelXProj", "h1PASSInPixelXProj", nX, 0, numPixlesX*36.4);
-    TH1D *h1PASSInPixelYProj = new TH1D("h1PASSInPixelYProj", "h1PASSInPixelYProj", nY, 0, numPixlesY*36.4);
+    TH1D *h1Timing = new TH1D("h1Timing", "h1Timing", 100, 0, 100);
+    TH1D *h1PASSInPixelXProj = new TH1D("h1PASSInPixelXProj", "h1PASSInPixelXProj", nX, 0, numPixlesX*pixelSizeX*1000);
+    TH1D *h1PASSInPixelYProj = new TH1D("h1PASSInPixelYProj", "h1PASSInPixelYProj", nY, 0, numPixlesY*pixelSizeY*1000);
 
     Long64_t nAnalyzedEntries = analysisTree->GetEntries();
     std::cout << nAnalyzedEntries << std::endl;
@@ -86,12 +86,13 @@ void Analysis(double threshold, int runNumber = 91, std::string saveName = "defa
         h2PASS  ->Fill(fX, fY, clSize > 0 ? 1 : 0);
         h2ClSize->Fill(fX, fY, clSize);
         h2Timing->Fill(fX, fY, timing);
+        h1Timing->Fill(timing);
         double foldedX, foldedY;
         
         if(analysisFlags->trkUnc == true)
         {
             foldedX = fmod(fX + trackOffsetX + rng.Gaus(0., trackunc_X), numPixlesX*pixelSizeX) * 1000;  //- 50 + 18.6368 /2
-            foldedY = fmod(fY + trackOffsetY + rng.Gaus(0., trackunc_Y), numPixlesY*pixelSizeX) * 1000;  //- 50 + 18.6368 /2
+            foldedY = fmod(fY + trackOffsetY + rng.Gaus(0., trackunc_Y), numPixlesY*pixelSizeY) * 1000;  //- 50 + 18.6368 /2
         } 
         else
         {        
@@ -157,6 +158,7 @@ void Analysis(double threshold, int runNumber = 91, std::string saveName = "defa
     savePlot(directoryPath, runPath, threshold, saveName, h2PASS, "h2PASS");
     savePlot(directoryPath, runPath, threshold, saveName, h2ClSize, "h2ClSize");
     savePlot(directoryPath, runPath, threshold, saveName, h2Timing, "h2Timing");
+    savePlot(directoryPath, runPath, threshold, saveName, h1Timing, "h1Timing");
     savePlot(directoryPath, runPath, threshold, saveName, h2PASSInPixel, "h2PASSInPixel");
     savePlot(directoryPath, runPath, threshold, saveName, h2ClSizeInPixel, "h2ClSizeInPixel");
     savePlot(directoryPath, runPath, threshold, saveName, h2TimingInPixel, "h2TimingInPixel");

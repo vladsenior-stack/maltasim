@@ -10,23 +10,45 @@
 #include "G4RadioactiveDecay.hh"
 #include "Config.h"
 #include "G4AnalysisManager.hh"
+#include "CLHEP/Random/RandPoisson.h"
 
 //Constructor
 PrimaryGenerator::PrimaryGenerator(const SimFlags* flags) : m_flag(flags), m_particleGun(new G4ParticleGun(1)), m_eventCounter(0)
 {
     m_particleGun = new G4ParticleGun(1); // 1 particle per event
     // Set primary particle energy if a constant value is passed. If not, an energy method is used below
-    if(!m_flag->particleEnergy.empty() && m_flag->particleEnergy.find_first_not_of("0123456789") == std::string::npos)
-    {
-        G4double particleEnergy = std::stod(m_flag->particleEnergy) * GeV;
-        m_particleGun->SetParticleEnergy(particleEnergy);  //1.4608 * MeV K-40   0.661 * MeV Cs-137
-    }
+    if(!m_flag->particleEnergy.empty() && m_flag->particleEnergy != "log")
+     {
+        // Accept any numeric string: integer, decimal, sign, scientific notation
+        G4float particleEnergy{};
+        try
+        {
+            particleEnergy = std::stod(m_flag->particleEnergy) * GeV;
+        }
+        catch (...)
+        {
+            throwError("PrimaryGenerator::PrimaryGenerator", "Sampling Failure",
+                       "particleEnergy '" + m_flag->particleEnergy + "' is not a valid number and no energy distribution with this name is implemented.");
+        }
+         m_particleGun->SetParticleEnergy(particleEnergy);  //1.4608 * MeV K-40   0.661 * MeV Cs-137
+
+     }
+     else if(m_flag->particleEnergy == "log")
+     {
+        G4float E0 = std::stod(m_flag->particleEnergy) * GeV;
+        G4float particleEnergy = -E0 * std::log(G4UniformRand());
+        m_particleGun->SetParticleEnergy(particleEnergy);
+     }
     else
     {
         throwError("PrimaryGenerator::PrimaryGenerator", "Sampling Failure", "Non-constant energy disrtibution selected but none is yet implemented.");                  
     }
-    
-    std::string particleType = m_flag->particleType;
+    G4String particleType{};
+    if (m_flag->particleType == "pionMix")
+    {
+        particleType = (G4UniformRand() < 0.5) ? "pi+" : "pi-";
+    }
+    else particleType = m_flag->particleType;
     
     G4ParticleTable *particleTable = G4ParticleTable::GetParticleTable();
     G4ParticleDefinition *particle = particleTable->FindParticle(particleType);
@@ -37,6 +59,9 @@ PrimaryGenerator::PrimaryGenerator(const SimFlags* flags) : m_flag(flags), m_par
     }
 
     m_particleGun->SetParticleDefinition(particle);
+
+    itkParticlePop = ImportITK(m_flag->itkInput, m_flag->itkLayer, m_flag->itkZ);
+
 }
 // Destructor
 PrimaryGenerator::~PrimaryGenerator()
@@ -44,56 +69,141 @@ PrimaryGenerator::~PrimaryGenerator()
     delete m_particleGun;
 }
 // circular beam modeling
-G4ThreeVector PrimaryGenerator::GetRandomPointOnCircle(G4double radius, const G4ThreeVector center)
+G4ThreeVector PrimaryGenerator::GetRandomPointOnCircle(G4float radius, const G4ThreeVector center)
 {
-    G4double r = std::sqrt(G4UniformRand()) * radius;
+    G4float r = std::sqrt(G4UniformRand()) * radius;
 
     // Uniform angle
-    G4double phi = 2 * CLHEP::pi * G4UniformRand();
+    G4float phi = 2 * CLHEP::pi * G4UniformRand();
     // Coordinates in XY plane
-    G4double x = r * std::cos(phi);
-    G4double y = r * std::sin(phi);
-    G4double z = 0.0;
+    G4float x = r * std::cos(phi);
+    G4float y = r * std::sin(phi);
+    G4float z = 0.0;
 
     return center + G4ThreeVector(x, y, z);
-    
 }
 
-G4ThreeVector PrimaryGenerator::GetRandomPointOnRectangle(G4double height, G4double thickness, const G4ThreeVector center)
+G4ThreeVector PrimaryGenerator::GetRandomPointOnRectangle(G4float height, G4float thickness, const G4ThreeVector center)
 {
-    G4double halfHeight = height / 2.0;
-    G4double halfThickness = thickness / 2.0;
+    G4float halfHeight = height / 2.0;
+    G4float halfThickness = thickness / 2.0;
 
-    G4double x = center.x() + (2.0 * G4UniformRand() - 1.0) * halfThickness;
-    G4double y = center.y() + (2.0 * G4UniformRand() - 1.0) * halfHeight;
-    G4double z = center.z();
+    G4float y = center.x() + (2.0 * G4UniformRand() - 1.0) * halfThickness;
+    G4float x = center.y() + (2.0 * G4UniformRand() - 1.0) * halfHeight;
+    G4float z = center.z();
 
     return G4ThreeVector(x, y, z);
 }
 
-G4double PrimaryGenerator::GetRandomPointInLine( G4double xMin, G4double xMax)
+G4float PrimaryGenerator::GetRandomPointInLine( G4float xMin, G4float xMax)
 {
     return xMin + (xMax - xMin) * G4UniformRand();
 }
 
+G4double PrimaryGenerator::ImportITK(G4String filename, int layer, double z)
+{
+
+    std::ifstream file("../ITK_Input/" + filename + ".csv");
+    //std::cout << "../ITK_Input/" + filename << std::endl;
+    G4double output;
+
+    if (!file) 
+    {
+        throw std::runtime_error("Cannot open ITK Input file!!!!!");
+    }
+
+    std::string line;
+
+    // skip header
+    std::getline(file, line);
+
+    while (std::getline(file, line))
+    {
+        if (line.empty()) continue;
+        std::stringstream ss(line);
+        std::string value;
+        G4double x,y;
+        G4int itkLayer;
+
+        // read comma-separated values
+        std::getline(ss, value, ','); x           = std::stod(value);
+        std::getline(ss, value, ','); y           = std::stod(value);
+        std::getline(ss, value, ','); itkLayer    = std::stoi(value);
+        if (itkLayer == layer && x >= z)
+        {
+            output = y;
+            break;
+        }
+    }
+
+    return output;
+}
+
+
 void PrimaryGenerator::GeneratePrimaries(G4Event *oneEvent)
 {
     if(m_flag->verbosePG) std::cout << "This event contains " << m_flag->particleCount << " particles with:" << std::endl;
-    for(G4int ev = 0; ev < m_flag->particleCount; ev++)
+    int particleNum{};
+    if(m_flag->itkEnable == true)
     {
+        // itkParticlePop [part/ mm^2] * PileUp Scaling * Sensor Area [cm^2]. Is not yet scaled for multichip.
+        particleNum = CLHEP::RandPoisson::shoot(itkParticlePop * m_flag->pileUpScale * m_flag->detectorSizeX * m_flag->detectorSizeY * 100);
+        //std::cout << "itkPop: " << itkParticlePop <<  "; Mean: " << itkParticlePop * m_flag->detectorSizeX * m_flag->detectorSizeY * 100 << "; Poisson sample: " << particleNum << std::endl;
+    }
+    else
+    {
+        particleNum = m_flag->particleCount;
+    }
+    // Signal particle is a random particle among the total particles, not necessarily the first one
+    G4int signalIndex = static_cast<G4int>(G4UniformRand() * particleNum);
+    G4int trackID = 0;
+    G4int mcFlag = 0;
+    for(G4int ev = 0; ev < particleNum; ev++)
+    {
+        if(m_flag->largeScaleFlag == "EIC_FMT")
+        {
+            // Signal (ev == signalIndex) and background particles are taken from the config file.
+            // Energies in the config are given in GeV.
+            G4String particleType{};
+            G4double energyValue{};
+            if (ev == signalIndex) 
+            {   
+                mcFlag = 0;
+                particleType = m_flag->particleType;
+                energyValue = std::stod(m_flag->particleEnergy) * GeV;
+            }
+            else
+            {   
+                mcFlag = 1;
+                particleType = m_flag->bkgparticleType;
+                energyValue = std::stod(m_flag->bkgparticleEnergy) * GeV;
+            }
 
+            G4ParticleTable *particleTable = G4ParticleTable::GetParticleTable();
+            G4ParticleDefinition *particle = particleTable->FindParticle(particleType);
+
+            if (!particle)
+            {
+                throwError("PrimaryGenerator::GeneratePrimaries", "Sampling Failure", "Given particle type does not match any predefined GEANT4 value.");
+            }
+
+            m_particleGun->SetParticleDefinition(particle);
+            m_particleGun->SetParticleEnergy(energyValue);
+        }
+
+        trackID++; 
         G4AnalysisManager *analysisManager = G4AnalysisManager::Instance();
         // Particle Direction (momentum)
-        G4double px = m_flag->particleMomentumX;
-        G4double py = m_flag->particleMomentumY;
-        G4double pz = m_flag->particleMomentumZ;
-        G4ThreeVector mom(px,py,pz);
-        m_particleGun->SetParticleMomentumDirection(mom);
+        G4float px = m_flag->particleMomentumX;
+        G4float py = m_flag->particleMomentumY;
+        G4float pz = m_flag->particleMomentumZ;
 
-        double beamWidth = m_flag->sourceRadius *mm;
-        G4double x = m_flag->beamXOffset *cm;
-        G4double y = m_flag->beamYOffset *cm;
-        G4double z = m_flag->beamZOffset *cm;
+        float beamWidth = m_flag->sourceRadius *mm;
+        float beamWidthX = m_flag->sourceRadiusX *mm;
+        float beamWidthY = m_flag->sourceRadiusY *mm;
+        G4float x = m_flag->beamXOffset *cm;
+        G4float y = m_flag->beamYOffset *cm;
+        G4float z = m_flag->beamZOffset *cm;
         G4ThreeVector pos;
         // Particle circular beam simulation
         if(m_flag->beamGeometry == "pencil")
@@ -102,10 +212,10 @@ void PrimaryGenerator::GeneratePrimaries(G4Event *oneEvent)
         }
         else if (m_flag->beamGeometry == "gaussian")
         {
-            G4double sigma = m_flag->gausSmearing *cm;
-            G4double xGauss = G4RandGauss::shoot(x, sigma);
-            G4double yGauss = G4RandGauss::shoot(y, sigma);
-            //G4double zGauss = G4RandGauss::shoot(z, sigma);
+            G4float sigma = m_flag->gausSmearing *cm;
+            G4float xGauss = G4RandGauss::shoot(x, sigma);
+            G4float yGauss = G4RandGauss::shoot(y, sigma);
+            //G4float zGauss = G4RandGauss::shoot(z, sigma);
             pos = G4ThreeVector(xGauss, yGauss, z);
 
         }
@@ -115,7 +225,7 @@ void PrimaryGenerator::GeneratePrimaries(G4Event *oneEvent)
         }
         else if(m_flag->beamGeometry == "rectangle")
         {
-            pos = GetRandomPointOnRectangle(beamWidth, beamWidth, G4ThreeVector(x, y, z));
+            pos = GetRandomPointOnRectangle(beamWidthX, beamWidthY, G4ThreeVector(x, y, z));
         }
         else if (m_flag->beamGeometry == "granularBeam")
         {
@@ -131,26 +241,52 @@ void PrimaryGenerator::GeneratePrimaries(G4Event *oneEvent)
             // Currently the defualt is to scan the second double column for fixed y and z
             pos = G4ThreeVector(x, GetRandomPointInLine(4.27302 *cm, 4.27302 *cm + 36.4*um), z);
         }
+        else if(m_flag->beamGeometry == "eicMixed")
+        {
+            if(ev == signalIndex)
+            {
+                px = 0.; py =0.; pz = 1.; //Background retains config file mom 
+                G4float sigma = 0.5 *mm;
+                G4float xGauss = G4RandGauss::shoot(x, sigma);
+                G4float yGauss = G4RandGauss::shoot(y, sigma);
+                //G4float zGauss = G4RandGauss::shoot(z, sigma);
+                pos = G4ThreeVector(xGauss, yGauss, z);
+            }
+            else
+            {
+                pos = GetRandomPointOnRectangle(beamWidthX, beamWidthY, G4ThreeVector(x, y, z));
+            }
+        }
+
         else
         {
             throwError("PhMattPrimaryGenerator::GeneratePrimaries", "Sampling Failure", "Requested beam geometry not found.");
         }
 
+        G4ThreeVector mom(px,py,pz);
+        m_particleGun->SetParticleMomentumDirection(mom);
+
         m_particleGun->SetParticlePosition(pos);
 
         G4int evtID = oneEvent->GetEventID();
-        double offSet =  m_flag->intraSpillOffset;
-        double particleTime = evtID * m_flag->beamVeto *ns + offSet *ns;
+        
+        float offSet{};
+        if(m_flag->largeScaleFlag == "EIC_FMT") offSet =  G4UniformRand() * 2000.0 * ns;
+        else offSet =  m_flag->intraSpillOffset;
+
+        float particleTime = evtID * m_flag->beamVeto *ns + offSet *ns;
         m_particleGun->SetParticleTime(particleTime); // This is the only thread safe way to do this. Multithreading messes up life as always
 
         // Save Vertex Info
-        analysisManager->FillNtupleIColumn(2, 0, evtID);
-        analysisManager->FillNtupleDColumn(2, 1, pos[0]);
-        analysisManager->FillNtupleDColumn(2, 2, pos[1]);
-        analysisManager->FillNtupleDColumn(2, 3, pos[2]);
-        analysisManager->FillNtupleDColumn(2, 4, particleTime);
-        analysisManager->FillNtupleDColumn(2, 5, std::stod(m_flag->particleEnergy));
-        analysisManager->AddNtupleRow(2); 
+        analysisManager->FillNtupleIColumn(1, 0, evtID);
+        analysisManager->FillNtupleFColumn(1, 1, pos[0]);
+        analysisManager->FillNtupleFColumn(1, 2, pos[1]);
+        analysisManager->FillNtupleFColumn(1, 3, pos[2]);
+        analysisManager->FillNtupleFColumn(1, 4, particleTime);
+        analysisManager->FillNtupleIColumn(1, 5, trackID);
+        analysisManager->FillNtupleIColumn(1, 6, mcFlag);
+        //analysisManager->FillNtupleFColumn(1, 5, std::stod(m_flag->particleEnergy));
+        analysisManager->AddNtupleRow(1); 
 
         // Create Vertex
         m_particleGun->GeneratePrimaryVertex(oneEvent);

@@ -7,9 +7,10 @@ if [ $HOME = "/home/vlad" ]; then
     source "$LOCAL_ROOT"
     export $EXTRA_LOCAL
 
-elif [ $HOME = "/Users/lucianfasselt"]; then
+elif [ "$HOME" = "/Users/lucianfasselt" ]; then
     echo "Running as user lucian"
     source ../configs/config_lucian.sh
+    source "$LOCAL_GEANT"
 else 
     echo "REVERTING TO ALMA9 cvmfs sourcing"
     source ../configs/config.sh
@@ -20,7 +21,8 @@ export SIMU_CONFIG=$LOCAL_PATH/configs/$FLAG
 
 if [ $HOME = "/home/vlad" ]; then 
     cmake -DEXTRA_LIBS=uuid .. 2>&1 | tee -a sim.log 
-
+elif [ "$HOME" = "/Users/lucianfasselt" ]; then
+    echo "Do not rebuild every time"
 else 
     cmake .. 2>&1 | tee -a sim.log 
 fi

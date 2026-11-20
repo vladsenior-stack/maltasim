@@ -28,7 +28,8 @@ double Get2DMean(TH2D *h2D)
 
 double GetTimeDiff(TH2D *h2D)
 {
-    double sum = 0;
+    double sum = 0.;
+    double err2 = 0.;
     int nbins = 0;
 
     //std::cout << h2D->GetNbinsX() << " ; " <<h2D->GetNbinsY() << std::endl;
@@ -40,17 +41,20 @@ double GetTimeDiff(TH2D *h2D)
             if (i>= 7 && i<=11 && j>= 7 && j<=11)
             {
                 sum += h2D->GetBinContent(i, j);
+                err2 += pow(h2D->GetBinError(i,j),2);
                 nbins++;
                 //std::cout <<sum << " " << nbins <<std::endl;
-
+                //std::cout << "Bin Content: " << h2D->GetBinContent(i, j) <<  "; Bin Error: " <<  h2D->GetBinError(i,j)  << std::endl;
                 
             }
         }   
     }
     double center =  sum / nbins ;
+    double centerErr = sqrt(err2) / nbins;
     std::cout << "Center: " << center << std::endl;
     nbins = 0;
     sum = 0;
+    err2 = 0;
     for (int i = 1; i <= h2D->GetNbinsX(); ++i) 
     {
         for (int j = 1; j <= h2D->GetNbinsY(); ++j) 
@@ -58,13 +62,17 @@ double GetTimeDiff(TH2D *h2D)
             if (i>= 15 && i<=18 && j>= 15 && j<=18)
             {
                 sum += h2D->GetBinContent(i, j);
+                err2 += pow(h2D->GetBinError(i,j),2);
                 nbins++;
                 //std::cout <<sum << " " << nbins <<std::endl;
             }
         }   
     }
     double corner =  sum / nbins ;
+    double cornerErr = sqrt(err2) / nbins;
+    double totalErr = sqrt (cornerErr*cornerErr + centerErr*centerErr);
     std::cout << "Corner: " << corner << std::endl;
+    std::cout << "CenterError: " << centerErr << "; CornerError: " << cornerErr << "; TotalError: " << totalErr << std::endl;
 
     return corner - center;
 
@@ -73,7 +81,12 @@ double GetTimeDiff(TH2D *h2D)
 void InPixelClSize()
 {
     // Simulation in-pixel plots
-    std::string path = "Plots/local_0011/Final/histos.root";
+    //std::string path = "Plots/local_0011/Final/histos.root";
+    //std::string path = "Plots/local_0120/Final/histos.root";
+    //std::string path = "Plots/local_0249/NoJitter/histos.root";
+    //std::string path = "Plots/local_0131/LowStat/histos.root";
+    //std::string path = "Plots/local_0235/Test2/histos.root";
+    std::string path = "Plots/local_0251/Test/histos.root";
     //std::string path = "Plots/local_0011/offsetX-0.52Y+0.53mu/histos.root";
 
     TFile *simuThresholdFile = TFile::Open(path.c_str(), "READ");
@@ -82,9 +95,9 @@ void InPixelClSize()
         return;
     }
     TDirectory *dir = (TDirectory*)simuThresholdFile->Get("Thr200");
-    TH2D *h2PASSInPixel   = (TH2D*) dir->Get("h2PASSInPixel");
-    TH2D *h2ClSizeInPixel = (TH2D*) dir->Get("h2ClSizeInPixel");
-    TH2D *h2TimingInPixel = (TH2D*) dir->Get("h2TimingInPixel");
+    TH2D *h2PASSInPixel   = (TH2D*) dir->Get("h2PASSInPixel_planeZ0");
+    TH2D *h2ClSizeInPixel = (TH2D*) dir->Get("h2ClSizeInPixel_planeZ0");
+    TH2D *h2TimingInPixel = (TH2D*) dir->Get("h2TimingInPixel_planeZ0");
 
     double simuClSizeMean = Get2DMean(h2ClSizeInPixel);
     double simuEffMean = Get2DMean(h2PASSInPixel);
@@ -102,6 +115,8 @@ void InPixelClSize()
 
     double simuTimeDiff = GetTimeDiff(h2TimingInPixel);
 
+    std::cout <<"/////////////////////////////////////////////////////" << std::endl;
+    GetTimeDiff(h2PASSInPixel);
     // Data in-pixel plots
     //// 200 el thr
     path = "plotting_scripts/root_input/Eff_Clsize_W5R23__IDB120_ITHR015_SUB06.0_PWELL06.root";
@@ -117,6 +132,10 @@ void InPixelClSize()
     TH2D *h2dataPASSInPixel   = (TH2D*) dataThresholdFile->Get("TOT_Eff");
     TH2D *h2dataClSizeInPixel = (TH2D*) dataThresholdFile->Get("TOT_ClSize");
     TH2D *h2dataTimingInPixel = (TH2D*) dataThresholdFile->Get("TOT_ClTime");
+
+    std::cout <<"/////////////////////////////////////////////////////" << std::endl;
+    GetTimeDiff(h2dataPASSInPixel);
+
     double dataClSizeMean = Get2DMean(h2dataClSizeInPixel);
     double dataEffMean = Get2DMean(h2dataPASSInPixel);
     double dataTimeMean = Get2DMean(h2dataTimingInPixel);
@@ -148,9 +167,9 @@ void InPixelClSize()
     h2dataTimingInPixel->SetMinimum(-2.2);
     h2dataTimingInPixel->SetMaximum(3.5);
 
-    h2PASSInPixel->SetMinimum(80);
+    h2PASSInPixel->SetMinimum(93); //90
     h2PASSInPixel->SetMaximum(100);
-    h2dataPASSInPixel->SetMinimum(80);
+    h2dataPASSInPixel->SetMinimum(90);
     h2dataPASSInPixel->SetMaximum(100);
     h2ClSizeInPixel->SetMinimum(1);
     h2ClSizeInPixel->SetMaximum(2.4);
@@ -213,8 +232,8 @@ void InPixelClSize()
 
     TH2D *h2dataClSizeInPixelResidual_rebinned = (TH2D*)h2dataClSizeInPixelResidual->Rebin2D(1, 1);
 
-    h2dataClSizeInPixelResidual_rebinned->SetMinimum(-10);
-    h2dataClSizeInPixelResidual_rebinned->SetMaximum(10);
+    h2dataClSizeInPixelResidual_rebinned->SetMinimum(-15);
+    h2dataClSizeInPixelResidual_rebinned->SetMaximum(15);
     h2dataClSizeInPixelResidual_rebinned->GetZaxis()->SetTitle("Cl. Size Rel diff [%]");
 
     for (int i = 1; i <= h2dataPASSInPixelResidual->GetNbinsX(); ++i) 
@@ -247,10 +266,14 @@ void InPixelClSize()
     h2dataPASSInPixelResidual->GetZaxis()->SetTitle("Eff. Rel diff [%]");
 
     TCanvas *c1 = new TCanvas("c1","SIMU In-pix Eff",800,800);
+    //c1->SetTopMargin(0.26);    // leave space for title
+    //c1->SetBottomMargin(0.12); // leave space for X axis labels
+    //c1->SetLeftMargin(0.2);   // leave space for Y axis labels
+    //c1->SetRightMargin(0.2);  // keep right side small for square plot
     c1->SetTopMargin(0.26);    // leave space for title
     c1->SetBottomMargin(0.12); // leave space for X axis labels
-    c1->SetLeftMargin(0.2);   // leave space for Y axis labels
-    c1->SetRightMargin(0.2);  // keep right side small for square plot
+    c1->SetLeftMargin(0.5);   // leave space for Y axis labels
+    c1->SetRightMargin(0.35);  // keep right side small for square plot
     TCanvas *c2 = new TCanvas("c2","SIMU In-pix ClSize",800,800);
     c2->SetTopMargin(0.26);    // leave space for title
     c2->SetBottomMargin(0.12); // leave space for X axis labels
@@ -318,10 +341,12 @@ void InPixelClSize()
     TLatex *t1 = new TLatex();
     t1->SetTextSize(0.043);
     t1->SetNDC();
-    t1->DrawLatex(0.23, 0.78, Form("#splitline{#bf{MALTA2 Simulation}, 30#mum EPI}{             <Eff.> = %.2f %}", simuEffMean));
+    //t1->DrawLatex(0.23, 0.78, Form("#splitline{#bf{MALTA2 Simulation}, 30#mum EPI}{       <Eff.> = %.2f #pm 0.01%}", simuEffMean));
+
 
     // Draw vertical line at xMid
-    TLine *lineX1 = new TLine(xMid, yMin, xMid, yMax);
+    //TLine *lineX1 = new TLine(xMid, yMin, xMid, yMax);
+    TLine *lineX1 = new TLine(xMid, yMin, xMid, 292); //292
     lineX1->SetLineColor(kBlack);
     lineX1->SetLineWidth(3);
     lineX1->Draw("same");
@@ -330,9 +355,47 @@ void InPixelClSize()
     lineY1->SetLineColor(kBlack);
     lineY1->SetLineWidth(3);
     lineY1->Draw("same");
-    h2PASSInPixel->GetZaxis()->SetTitle("Tracking Efficiency [%]");
+    
+    TLine *lineY20 = new TLine(xMin, 72.8, xMax, 72.4);
+    lineY20->SetLineColor(kBlack);
+    lineY20->SetLineWidth(3);
+    lineY20->Draw("same");
+    TLine *lineY30 = new TLine(xMin, 109.2, xMax, 109.2);
+    lineY30->SetLineColor(kBlack);
+    lineY30->SetLineWidth(3);
+    lineY30->Draw("same");
+    TLine *lineY40 = new TLine(xMin, 145.6, xMax, 145.6);
+    lineY40->SetLineColor(kBlack);
+    lineY40->SetLineWidth(3);
+    lineY40->Draw("same");
+    TLine *lineY50 = new TLine(xMin, 182, xMax, 182);
+    lineY50->SetLineColor(kBlack);
+    lineY50->SetLineWidth(3);
+    lineY50->Draw("same");
+    TLine *lineY60 = new TLine(xMin, 218.4, xMax, 218.4);
+    lineY60->SetLineColor(kBlack);
+    lineY60->SetLineWidth(3);
+    lineY60->Draw("same");
+    TLine *lineY70 = new TLine(xMin, 254.8, xMax, 254.8);
+    lineY70->SetLineColor(kBlack);
+    lineY70->SetLineWidth(3);
+    lineY70->Draw("same");
+    
+    h2PASSInPixel->GetZaxis()->SetTitle("Efficiency [%]");
+    //h2PASSInPixel->GetZaxis()->SetTitleOffset(1.4);
+    //h2PASSInPixel->GetXaxis()->SetTitleOffset(1.1);
+    
     h2PASSInPixel->GetZaxis()->SetTitleOffset(1.6);
     h2PASSInPixel->GetXaxis()->SetTitleOffset(1.1);
+    h2PASSInPixel->GetXaxis()->SetNdivisions(2, kFALSE);
+    h2PASSInPixel->GetXaxis()->SetTitleSize(0.025);
+    h2PASSInPixel->GetYaxis()->SetTitleSize(0.025);
+    h2PASSInPixel->GetZaxis()->SetTitleSize(0.025);
+    h2PASSInPixel->GetXaxis()->SetLabelSize(0.025);
+    h2PASSInPixel->GetYaxis()->SetLabelSize(0.025);
+    h2PASSInPixel->GetZaxis()->SetLabelSize(0.025);
+    
+    
 
     gPad->Update();
     TPaletteAxis *palette1 = (TPaletteAxis*)h2PASSInPixel->GetListOfFunctions()->FindObject("palette");
@@ -345,13 +408,23 @@ void InPixelClSize()
         gPad->Modified();
         gPad->Update();
     }
+    // Added to shift the z axis. COmment it to get back to normal
+    gPad->Update();
+
+    auto palette = (TPaletteAxis*)h2PASSInPixel->GetListOfFunctions()->FindObject("palette");
+
+    palette->SetX1NDC(palette->GetX1NDC()- 0.14);
+    palette->SetX2NDC(palette->GetX2NDC()- 0.15);
+
+    gPad->Modified();
+    gPad->Update();
 
     c2->cd();
     h2ClSizeInPixel->Draw("COLZ");
     TLatex *t2 = new TLatex();
     t2->SetTextSize(0.043);
     t2->SetNDC();
-    t2->DrawLatex(0.23, 0.78, Form("#splitline{#bf{MALTA2 Simulation}, 30#mum EPI}{             <Cl. Size> = %.2f}", simuClSizeMean));
+    t2->DrawLatex(0.23, 0.78, Form("#splitline{#bf{MALTA2 Simulation}, 30#mum EPI}{       <Cl. Size> = %.2f #pm 0.01}", simuClSizeMean));
 
     // Draw vertical line at xMid
     TLine *lineX2 = new TLine(xMid, yMin, xMid, yMax);
@@ -373,7 +446,7 @@ void InPixelClSize()
     TLatex *t3 = new TLatex();
     t3->SetTextSize(0.043);
     t3->SetNDC();
-    t3->DrawLatex(0.23, 0.78, Form("#splitline{#bf{MALTA2 Simulation}, 30#mum EPI}{Center - Corner Timing = %.2f ns}", simuTimeDiff));
+    t3->DrawLatex(0.18, 0.78, Form("#splitline{#bf{      MALTA2 Simulation}, 30#mum EPI}{Center - Corner Timing = %.2f #pm 0.11ns}", simuTimeDiff));
     
     // Draw vertical line at xMid
     TLine *lineX3 = new TLine(xMid, yMin, xMid, yMax);
@@ -399,7 +472,7 @@ void InPixelClSize()
         TString label;
         label.Form("%s%.1f", (v < 0 ? "- " : ""), fabs(v));
 
-        h2TimingInPixel->GetZaxis()->ChangeLabel(i, -1,-1,-1,-1,-1, label);
+        //h2TimingInPixel->GetZaxis()->ChangeLabel(i, -1,-1,-1,-1,-1, label);
     }
 
     gPad->Update();
@@ -443,13 +516,13 @@ void InPixelClSize()
     box->SetLineColor(kRed);
     box->SetLineWidth(3);
     box->SetFillStyle(0); 
-    //box->Draw("same");
+    box->Draw("same");
 
     TBox *boxCorner = new TBox(31.9, 31.9, 41, 41);
     boxCorner->SetLineColor(kRed);
     boxCorner->SetLineWidth(3);
     boxCorner->SetFillStyle(0); 
-    //boxCorner->Draw("same");
+    boxCorner->Draw("same");
 
     TArrow *arrow = new TArrow(22.8, 22.8, 31.9, 31.9);
     arrow->SetLineColor(kRed);
@@ -464,7 +537,7 @@ void InPixelClSize()
     TLatex *t4 = new TLatex();
     t4->SetTextSize(0.043);
     t4->SetNDC();
-    t4->DrawLatex(0.29, 0.78, Form("#splitline{#bf{MALTA2 Data}, 30#mum EPI}{        <Eff.> = %.2f %}", dataEffMean));
+    t4->DrawLatex(0.29, 0.78, Form("#splitline{#bf{MALTA2 Data}, 30#mum EPI}{   <Eff.> = %.2f #pm 0.01%}", dataEffMean));
 
     // Draw vertical line at xMid
     TLine *lineX4 = new TLine(xMid, yMin, xMid, yMax);
@@ -476,7 +549,7 @@ void InPixelClSize()
     lineY4->SetLineColor(kBlack);
     lineY4->SetLineWidth(3);
     lineY4->Draw("same");
-    h2dataPASSInPixel->GetZaxis()->SetTitle("Tracking Efficiency [%]");
+    h2dataPASSInPixel->GetZaxis()->SetTitle("Efficiency [%]");
     h2dataPASSInPixel->GetZaxis()->SetTitleOffset(1.6);
     h2dataPASSInPixel->GetXaxis()->SetTitleOffset(1.1);
 
@@ -497,7 +570,7 @@ void InPixelClSize()
     TLatex *t5 = new TLatex();
     t5->SetTextSize(0.043);
     t5->SetNDC();
-    t5->DrawLatex(0.29, 0.78, Form("#splitline{#bf{MALTA2 Data}, 30#mum EPI}{       <Cl. Size> = %.2f}", dataClSizeMean));
+    t5->DrawLatex(0.29, 0.78, Form("#splitline{#bf{MALTA2 Data}, 30#mum EPI}{ <Cl. Size> = %.2f #pm 0.01}", dataClSizeMean));
 
     // Draw vertical line at xMid
     TLine *lineX5 = new TLine(xMid, yMin, xMid, yMax);
@@ -530,7 +603,7 @@ void InPixelClSize()
     TLatex *t6 = new TLatex();
     t6->SetTextSize(0.043);
     t6->SetNDC();
-    t6->DrawLatex(0.22, 0.78, Form("#splitline{     #bf{MALTA2 Data}, 30#mum EPI}{Center - Corner Timing = %.2f ns}", dataTimeDiff));
+    t6->DrawLatex(0.18, 0.78, Form("#splitline{       #bf{MALTA2 Data}, 30#mum EPI}{Center - Corner Timing = %.2f #pm 0.11ns}", dataTimeDiff));
 
     // Draw vertical line at xMid
     TLine *lineX6 = new TLine(xMid, yMin, xMid, yMax);
@@ -595,7 +668,7 @@ void InPixelClSize()
     TLatex *t7 = new TLatex();
     t7->SetTextSize(0.043);
     t7->SetNDC();
-    t7->DrawLatex(0.24, 0.77, "#bf{MALTA2 Simulation}, 30#mum EPI");
+    t7->DrawLatex(0.24, 0.77, "#bf{MALTA2 Data vs Sim.} 30#mum EPI");
 
     gPad->Update();
     TPaletteAxis *palette7 = (TPaletteAxis*)h2dataClSizeInPixelResidual_rebinned->GetListOfFunctions()->FindObject("palette");
@@ -648,7 +721,7 @@ void InPixelClSize()
     TLatex *t9 = new TLatex();
     t9->SetTextSize(0.043);
     t9->SetNDC();
-    t9->DrawLatex(0.24, 0.77, "#bf{MALTA2 Simulation} 30#mum EPI");
+    t9->DrawLatex(0.24, 0.77, "#bf{MALTA2 Data vs Sim.} 30#mum EPI");
 
     gPad->Update();
     TPaletteAxis *palette9 = (TPaletteAxis*)h2dataPASSInPixelResidual->GetListOfFunctions()->FindObject("palette");
@@ -674,7 +747,7 @@ void InPixelClSize()
     TLatex *t10 = new TLatex();
     t10->SetTextSize(0.043);
     t10->SetNDC();
-    t10->DrawLatex(0.24, 0.9, "#bf{MALTA2 Simulation}, 30#mum EPI");
+    t10->DrawLatex(0.24, 0.9, "#bf{MALTA2 Data vs Sim.} 30#mum EPI");
     //Form("#bf{MALTA2} 30#mum EPI. Mean: %.2f, sigma: %.2f", mu1DClSizeResidual, sigma1DClSizeResidual)
 
     TLegend *leg1 = new TLegend(0.19,0.79,0.45,0.83);
@@ -701,7 +774,7 @@ void InPixelClSize()
     TLatex *t11 = new TLatex();
     t11->SetTextSize(0.05);
     t11->SetNDC();
-    t11->DrawLatex(0.21, 0.9, "#bf{MALTA2 Simulation}, 30#mum EPI");
+    t11->DrawLatex(0.21, 0.9, "#bf{MALTA2 Data vs Sim.} 30#mum EPI");
     //Form("#bf{MALTA2} 30#mum EPI. Mean: %.2f, sigma: %.2f", mu1DClSizeResidual, sigma1DClSizeResidual)
 
     TLegend *leg2 = new TLegend(0.2,0.68,0.45,0.75);
@@ -714,7 +787,7 @@ void InPixelClSize()
     fitInfoEff->SetTextSize(0.035);
     fitInfoEff->SetTextColor(2);
     fitInfoEff->SetNDC();
-    fitInfoEff->DrawLatex(0.27, 0.707, Form("#splitline{#mu= %.2f #pm %.2f %}{#sigma= %.2f #pm %.2f %}", mu1DEffResidual, muerr1DEffResidual , sigma1DEffResidual, sigmaerr1DEffResidual));
+    fitInfoEff->DrawLatex(0.27, 0.707, Form("#splitline{#mu= %.3f #pm %.2f %}{#sigma= %.2f #pm %.2f %}", mu1DEffResidual, muerr1DEffResidual , sigma1DEffResidual, sigmaerr1DEffResidual));
 
     c1->SaveAs("PublicPlots/Simu_2DEff.pdf");
     c1->SaveAs("PublicPlots/Simu_2DEff.C");
@@ -735,6 +808,7 @@ void InPixelClSize()
     c6->SaveAs("PublicPlots/Data_2DTiming.C");
 
     c7->SaveAs("PublicPlots/Residual_2DClSize.pdf");
+    c7->SaveAs("PublicPlots/Residual_2DClSize.png");
     c7->SaveAs("PublicPlots/Residual_2DClSize.C");
 
     c9->SaveAs("PublicPlots/Residual_2DEff.pdf");

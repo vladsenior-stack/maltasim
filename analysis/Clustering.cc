@@ -21,20 +21,21 @@ bool hasHitAt(const std::vector<Hit>& cluster, int x, int y)
 void Clustering(double threshold, int runNumber, std::string saveName = "default")
 {
     auto start = std::chrono::high_resolution_clock::now();
+    // Set all the analysis flags for the digital processing
+    auto analysisFlags = new SimFlags;
+    const char* configPath = std::getenv("ANALYSIS_CONFIG");
+    LoadAnalysisFlagsFromFile(configPath, *analysisFlags);
     ////////// Function can be used for custom analysis paths
     //std::string localPath = getVarFromConfig();
     //////////////////////////////////////////////////////////
-    std::string localPath = "./";
-    std::string inputPath = localPath +  Form("Results/local_%04d/", runNumber) + saveName + "/";
+    std::string localPath = analysisFlags->localPath;
+    std::string inputPath = analysisFlags->inputPath+Form("_%04d/", runNumber) + saveName + "/";
     
     std::cout << "############################# Clustering started for:" << std::endl;
     std::cout << inputPath << std::endl;
 
     TFile *trackedFile = TFile::Open((inputPath + "LocalTrackedHitsThr" + std::to_string(int(threshold)) + ".root").c_str(), "READ");
     
-    auto analysisFlags = new SimFlags;
-    const char* configPath = std::getenv("ANALYSIS_CONFIG");
-    LoadAnalysisFlagsFromFile(configPath, *analysisFlags);
     bool verbose = analysisFlags->verboseClustering;
 
     // Get tree
@@ -44,14 +45,14 @@ void Clustering(double threshold, int runNumber, std::string saveName = "default
     double reconstructedTime;
     int trackID, pixX, pixY, nHits;
 
-    trackedTree->SetBranchAddress("reconstructedVertexX", &vertexX);
-    trackedTree->SetBranchAddress("reconstructedVertexY", &vertexY);
-    trackedTree->SetBranchAddress("reconstructedGlobalTime", &globalTrigger);
+    trackedTree->SetBranchAddress("vertexX", &vertexX);
+    trackedTree->SetBranchAddress("vertexY", &vertexY);
+    trackedTree->SetBranchAddress("vertexTime", &globalTrigger);
     trackedTree->SetBranchAddress("trackID", &trackID);
-    trackedTree->SetBranchAddress("PixX", &pixX);  
-    trackedTree->SetBranchAddress("PixY", &pixY);  
-    trackedTree->SetBranchAddress("nHits", &nHits);
-    trackedTree->SetBranchAddress("reconstructedLocalTime", &reconstructedTime);
+    trackedTree->SetBranchAddress("DUTPixX", &pixX);  
+    trackedTree->SetBranchAddress("DUTPixY", &pixY);  
+    trackedTree->SetBranchAddress("DUTnHits", &nHits);
+    trackedTree->SetBranchAddress("DUTLocalTime", &reconstructedTime);
 
 
     TFile *outfile = new TFile((inputPath + "analysisThr" + std::to_string(int(threshold)) + ".root").c_str(), "RECREATE");
@@ -82,11 +83,11 @@ void Clustering(double threshold, int runNumber, std::string saveName = "default
     double currentX, currentY;
     int entry = 0;
     
-    for (int i = 0; i < nTrackedEntries; i++)
+    for (int i = 0; i <= nTrackedEntries; i++)
     {
-        trackedTree->GetEntry(i);
+        if (i < nTrackedEntries) trackedTree->GetEntry(i); // don't get new entry for last call that does processing only
         //trackVertixes.push_back(std::make_pair(vertexX, vertexY));      
-        if(trackID == entry) 
+        if(trackID == entry && i < nTrackedEntries) 
         {
             //clusterCandidate.insert(std::make_pair(pixX, pixY));
             //clusterTiming.push_back(reconstructedTime);
@@ -156,6 +157,7 @@ void Clustering(double threshold, int runNumber, std::string saveName = "default
             if(verbose)std::cout << "Saving to tree: " << " X = " << analysisVertexX << " ;Y = " << analysisVertexY << " ;clSize = " <<  clSize << " ;timing = " << timing << std::endl;
 
             analysisTree->Fill();
+            if (i == nTrackedEntries) break; // no need to store last event again after processing it
             // Reset and dont forget this event
             cluster.clear();
             cluster.push_back({pixX, pixY, reconstructedTime});

@@ -28,6 +28,8 @@
 #include "G4OpticalSurface.hh"
 #include "G4LogicalBorderSurface.hh"
 #include "G4LogicalSkinSurface.hh"
+#include "G4GDMLParser.hh"
+#include "G4LogicalVolumeStore.hh"
 #include <cassert>
 
 
@@ -41,6 +43,63 @@ DetectorConstruction::DetectorConstruction(const SimFlags* flags) : m_flag(flags
 G4VPhysicalVolume *DetectorConstruction::Construct()
 {
     assert(m_flag != nullptr);
+
+    if (m_flag->gdmlBool)
+    {
+        G4GDMLParser parser;
+        parser.Read(m_flag->gdmlStr, false);
+
+        G4VPhysicalVolume* world = parser.GetWorldVolume();
+        if (!world)
+        {
+            G4cerr << "GDML world volume is null!" << G4endl;
+            return nullptr;  // abort
+        }
+        auto worldSolid = world->GetLogicalVolume()->GetSolid();
+        G4cout << "World volume name: " << world->GetName()
+            << ", cubic volume: " << worldSolid->GetCubicVolume() << G4endl;
+        // Optionally assign a default visualization to all volumes
+        auto lvStore = G4LogicalVolumeStore::GetInstance();
+        for (auto lv : *lvStore)
+        {
+            auto volumeName = lv->GetName();
+            auto volumeMaterial = lv->GetMaterial()->GetName();
+            G4cout << "Volume name: " << volumeName << " Volume material: " << volumeMaterial << G4endl;
+            if (!lv->GetVisAttributes())
+            {
+                double el1,el2,el3,el4;
+                if(volumeMaterial == "Aluminium") el1 = 1.; el2 = 1.; el3 = 1.; el4 = 0.2;
+                if(volumeMaterial == "Silicon")   
+                {
+                    el1 = 1.; el2 = 1.; el3 = 0.; el4 = 0.5;
+                    sensitiveLVs.push_back(lv);
+                }
+                if(volumeMaterial == "Copper")    el1 = 1.; el2 = 0.; el3 = 0.; el4 = 0.1;
+                if(volumeMaterial == "Tungsten")  el1 = 0.; el2 = 1.; el3 = 0.; el4 = 0.2;
+                if(volumeMaterial == "Kapton")    el1 = 1.; el2 = 0.65; el3 = 0.; el4 = 0.2;
+                if(volumeMaterial == "GSO")       
+                {
+                    el1 = 0.; el2 = 0.; el3 = 1.; el4 = 0.3;
+                    sensitiveLVs.push_back(lv);
+                }
+                if(volumeMaterial == "Gten")      el1 = 0.68; el2 = 0.85; el3 = 0.9; el4 = 0.1;
+                if(volumeMaterial == "Air")       el1 = 0.; el2 = 0.; el3 = 0.545; el4 = 0.5;
+                if(volumeMaterial == "Acrylic")   el1 = 1.; el2 = 1.; el3 = 1.; el4 = 0.1;
+                
+                
+                auto visAtt = new G4VisAttributes(G4Colour(el1,el2,el3,el4));
+                visAtt->SetForceSolid(true);
+                lv->SetVisAttributes(visAtt);
+            }
+        }
+        
+
+        // Keep a member pointer so your GUI code can reference it
+    
+        return world;
+    }
+
+
     // Volume overlap check needed to ensure correct physics simulation
     const G4bool checkOverlaps {true};
     // Instantiate NIST material manager
@@ -94,13 +153,14 @@ G4VPhysicalVolume *DetectorConstruction::Construct()
     }
 
 
-    // MALTA implementation monolithic sensor
-    if(m_flag->preDefinedGeometryFlag == "MALTA")
-    {
-        G4double maltaWidthX = m_flag->detectorSizeX *cm; 
-        G4double maltaWidthY = m_flag->detectorSizeY *cm; 
-        G4double maltaDepth  = m_flag->detectorDepth* um;
+    G4double maltaWidthX = m_flag->detectorSizeX *cm; 
+    G4double maltaWidthY = m_flag->detectorSizeY *cm; 
+    G4double maltaDepth  = m_flag->detectorDepth* um;
 
+    G4Box *solidMALTA = new G4Box ("MALTASensor", maltaWidthX/2, maltaWidthY/2, maltaDepth/2);
+    // MALTA implementation monolithic sensor
+    if(m_flag->preDefinedGeometryFlag == "MALTASPS")
+    {
         if (std::abs(detectorXOffset) + maltaWidthX > xWorld /2 
          || std::abs(detectorYOffset) + maltaWidthY > yWorld /2 
          || std::abs(detectorZOffset) + maltaDepth > zWorld /2)
@@ -110,10 +170,8 @@ G4VPhysicalVolume *DetectorConstruction::Construct()
         
         auto DUTrotation = new G4RotationMatrix();
         // WARNING: Hardcoded values. This part of the simulation is not part of the core MALTA simulation
-        // Repurpose as desired on own cost.
+        // Repurpose as desired at own cost.
         DUTrotation->rotateY(60 * deg);
-
-        G4Box *solidMALTA = new G4Box ("MALTASensor", maltaWidthX/2, maltaWidthY/2, maltaDepth/2);
         m_logicSensor = new G4LogicalVolume (solidMALTA, detMat, "logicSensor");
         new G4PVPlacement(0, G4ThreeVector(detectorXOffset, detectorYOffset, detectorZOffset), m_logicSensor, "physSensor", logicalWorld, false, 0, true);
 
@@ -131,6 +189,7 @@ G4VPhysicalVolume *DetectorConstruction::Construct()
             }
         }
 
+        
         m_logicPlane1 = new G4LogicalVolume (solidMALTA, detMat, "logicPlane1");
         new G4PVPlacement(0, G4ThreeVector(detectorXOffset, detectorYOffset, detectorZOffset + planeCorrections[0]*cm)
                                                             , m_logicPlane1, "physPlane1", logicalWorld, false, 0, true);
@@ -160,9 +219,130 @@ G4VPhysicalVolume *DetectorConstruction::Construct()
         new G4PVPlacement(0, G4ThreeVector(detectorXOffset, detectorYOffset, detectorZOffset + planeCorrections[5]*cm)
                                                             , m_logicPlane6, "physPlane6", logicalWorld, false, 0, true);
         m_logicPlane6->SetVisAttributes(pixelVisAtt);
+    }
+    else if(m_flag->preDefinedGeometryFlag == "MALTA")
+    {
+        if (std::abs(detectorXOffset) + maltaWidthX > xWorld /2 
+         || std::abs(detectorYOffset) + maltaWidthY > yWorld /2 
+         || std::abs(detectorZOffset) + maltaDepth > zWorld /2)
+        {
+            throwError("DetectorConstruct::Construct", "Invalid geometry", "DUT outside world");
+        }
+        m_logicSensor = new G4LogicalVolume (solidMALTA, detMat, "logicSensor");
+        new G4PVPlacement(0, G4ThreeVector(detectorXOffset, detectorYOffset, detectorZOffset), m_logicSensor, "physSensor", logicalWorld, false, 0, true);
 
+        G4VisAttributes *pixelVisAtt = new G4VisAttributes(G4Color(0., 0., 1., 0.5));
+        pixelVisAtt->SetForceSolid(true);
+        m_logicSensor->SetVisAttributes(pixelVisAtt);
 
- 
+        std::vector< G4double> planeCorrections = {-64.2, -56.2, -48.2, 29.8, 37.8, 45.8};
+
+        for (const double& corr : planeCorrections)
+        {
+            if (std::abs(corr) * cm + maltaDepth > zWorld /2)
+            {
+                throwError("DetectorConstruct::Construct", "Invalid geometry", "Tracking Plane outside world");
+            }
+        }
+    }
+    else if(m_flag->preDefinedGeometryFlag == "MULTIMALTA")
+    {
+        m_logicMultiPlane = new G4LogicalVolume(solidMALTA, detMat, "logicPlane");
+        G4VisAttributes *planeVisAtt = new G4VisAttributes(G4Color(0., 0., 1., 0.5));
+        planeVisAtt->SetForceSolid(true);
+        m_logicMultiPlane->SetVisAttributes(planeVisAtt);
+        auto modules = LoadModules(m_flag->geoFile);
+        for (const auto& module: modules)
+        {
+            auto rotation = new G4RotationMatrix();
+            rotation->rotateX(module.xrot * deg);
+            rotation->rotateY(module.yrot * deg);
+            rotation->rotateZ(module.zrot * deg);
+
+            std::ostringstream ss;
+            ss << "plane_"  << std::setfill('0')
+            << std::setw(2) << module.z << std::setw(2) << module.y
+            << std::setw(2) << module.x << "_module_"
+            << std::setw(2) << module.modID
+            <<"_x_" << std::setw(2) << module.xoff 
+            <<"_y_" << std::setw(2) << module.yoff 
+            <<"_z_" << std::setw(2) << module.zoff;
+            
+            G4String planeName = ss.str();
+
+            new G4PVPlacement (rotation, G4ThreeVector(module.xoff *cm, module.yoff *cm, module.zoff *cm), m_logicMultiPlane, planeName, logicalWorld,
+                                false, 0, true);
+        }
+
+        if (m_flag->largeScaleFlag == "EPICAL_1x1")
+        {
+            G4Box *tungstenPlate = new G4Box("tungstenPlate", 1.86368 *cm / 2, 1.86368 *cm / 2, 3 *mm / 2);
+            G4LogicalVolume *logicalTungsten = new G4LogicalVolume(tungstenPlate, absorberMat, "logicalTungsten");
+            G4VisAttributes *tungstenVisAtt = new G4VisAttributes(G4Color(0.9, 0.4, 0.0, 0.6));
+            tungstenVisAtt->SetForceSolid(true);
+            logicalTungsten->SetVisAttributes(tungstenVisAtt);
+            new G4PVPlacement(0, G4ThreeVector(0 *cm, 0 *cm, 0 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0 *cm, 0 *cm, 0.45582 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0 *cm, 0 *cm, 0.91164 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps);
+            new G4PVPlacement(0, G4ThreeVector(0 *cm, 0 *cm, 1.36746 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0 *cm, 0 *cm, 1.82328 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0 *cm, 0 *cm, 2.2791 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0 *cm, 0 *cm, 2.73492 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0 *cm, 0 *cm, 3.19074 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0 *cm, 0 *cm, 3.64656 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0 *cm, 0 *cm, 4.10238 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0 *cm, 0 *cm, 4.5582 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0 *cm, 0 *cm, 5.01402 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0 *cm, 0 *cm, 5.46984 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0 *cm, 0 *cm, 5.92466 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+        }
+
+        if (m_flag->largeScaleFlag == "EPICAL_2x2")
+        {
+            G4Box *tungstenPlate = new G4Box("tungstenPlate", 1.86368 *cm , 1.86368 *cm , 3 *mm / 2);
+            G4LogicalVolume *logicalTungsten = new G4LogicalVolume(tungstenPlate, absorberMat, "logicalTungsten");
+            G4VisAttributes *tungstenVisAtt = new G4VisAttributes(G4Color(0.9, 0.4, 0.0, 0.6));
+            tungstenVisAtt->SetForceSolid(true);
+            logicalTungsten->SetVisAttributes(tungstenVisAtt);
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 0 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 0.45582 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 0.91164 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps);
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 1.36746 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 1.82328 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 2.2791 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 2.73492 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 3.19074 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 3.64656 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 4.10238 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 4.5582 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 5.01402 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 5.46984 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(0.93184 *cm, 0.93184 *cm, 5.92466 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+        }
+
+        if (m_flag->largeScaleFlag == "EPICAL_3x3")
+        {
+            G4Box *tungstenPlate = new G4Box("tungstenPlate", 2.79552 *cm , 2.79552 *cm , 3 *mm / 2);
+            G4LogicalVolume *logicalTungsten = new G4LogicalVolume(tungstenPlate, absorberMat, "logicalTungsten");
+            G4VisAttributes *tungstenVisAtt = new G4VisAttributes(G4Color(0.9, 0.4, 0.0, 0.6));
+            tungstenVisAtt->SetForceSolid(true);
+            logicalTungsten->SetVisAttributes(tungstenVisAtt);
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 0 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 0.45582 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 0.91164 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps);
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 1.36746 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 1.82328 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 2.2791 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 2.73492 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 3.19074 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 3.64656 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 4.10238 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 4.5582 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 5.01402 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 5.46984 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+            new G4PVPlacement(0, G4ThreeVector(1.86368*cm, 1.86368*cm, 5.92466 *cm), logicalTungsten, "physTungsten", logicalWorld, false, 0, checkOverlaps); 
+        }
+
     }
 
     else if(m_flag->preDefinedGeometryFlag == "PCB")
@@ -275,11 +455,11 @@ G4VPhysicalVolume *DetectorConstruction::Construct()
 
 void DetectorConstruction::ConstructSDandField()
 {
-    if(m_flag->preDefinedGeometryFlag == "MALTA")
+    SensitiveDetector *sensDet = new SensitiveDetector("SensitiveDetector", m_flag);
+    G4SDManager::GetSDMpointer()->AddNewDetector(sensDet);
+    if(m_flag->preDefinedGeometryFlag == "MALTASPS" && m_flag->gdmlBool == false)
     {
-        SensitiveDetector *sensDet = new SensitiveDetector("SensitiveDetector", m_flag);
         // Ensure that methods initialize at end of event
-        G4SDManager::GetSDMpointer()->AddNewDetector(sensDet);
         m_logicSensor->SetSensitiveDetector(sensDet);
         m_logicPlane1->SetSensitiveDetector(sensDet);
         m_logicPlane2->SetSensitiveDetector(sensDet);
@@ -287,5 +467,22 @@ void DetectorConstruction::ConstructSDandField()
         m_logicPlane4->SetSensitiveDetector(sensDet);
         m_logicPlane5->SetSensitiveDetector(sensDet);
         m_logicPlane6->SetSensitiveDetector(sensDet);
+    }
+    else if(m_flag->preDefinedGeometryFlag == "MALTA" && m_flag->gdmlBool == false)
+    {
+        m_logicSensor->SetSensitiveDetector(sensDet);
+    }
+    else if (m_flag->preDefinedGeometryFlag == "MULTIMALTA" && m_flag->gdmlBool == false)
+    {
+        m_logicMultiPlane->SetSensitiveDetector(sensDet);
+    }
+    else if (m_flag->gdmlBool == true)
+    {
+        for (auto lv : sensitiveLVs) 
+        {
+            lv->SetSensitiveDetector(sensDet);
+            G4cout << "Assigned sensitive detector to " << lv->GetName() << " Which if you didn't already know as you might should it is a material made out of: " << lv->GetMaterial()->GetName()<< G4endl;
+        }
+
     }
 }
